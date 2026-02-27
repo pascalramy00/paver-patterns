@@ -1,0 +1,27 @@
+[project]
+name = "paver-patterns"
+version = "0.1.0"
+description = "Pattern generation and analysis for modular paver systems"
+readme = "README.md"
+authors = [
+    { name = "Pascal Ramy", email = "pascal.ramy00@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.12.5",
+    "typer>=0.23.2",
+]
+
+[project.scripts]
+paver-patterns = "paver_patterns.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.10.6,<0.11.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.19.1",
+    "pytest>=8.4.2",
+    "ruff>=0.15.4",
+]
