@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="360" viewBox="0 0 1080 360">
+<rect x="0" y="0" width="1080" height="360" fill="white"/>
+<rect x="0" y="0" width="360" height="120" fill="#dbeafe" fill-opacity="0.35" stroke="none"/>
+<rect x="0" y="0" width="180" height="120" fill="#dbeafe" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="90.0" y="60.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">C</text>
+<rect x="180" y="0" width="120" height="120" fill="#dbeafe" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="240.0" y="60.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">B</text>
+<rect x="300" y="0" width="60" height="120" fill="#dbeafe" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="330.0" y="60.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">A</text>
+<rect x="0" y="0" width="360" height="120" fill="none" stroke="#000" stroke-width="5"/>
+<rect x="360" y="0" width="360" height="120" fill="#dcfce7" fill-opacity="0.35" stroke="none"/>
+<rect x="360" y="0" width="180" height="120" fill="#dcfce7" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="450.0" y="60.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">C</text>
+<rect x="540" y="0" width="120" height="120" fill="#dcfce7" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="600.0" y="60.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">B</text>
+<rect x="660" y="0" width="60" height="120" fill="#dcfce7" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="690.0" y="60.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">A</text>
+<rect x="360" y="0" width="360" height="120" fill="none" stroke="#000" stroke-width="5"/>
+<rect x="720" y="0" width="360" height="120" fill="#fef3c7" fill-opacity="0.35" stroke="none"/>
+<rect x="720" y="0" width="180" height="120" fill="#fef3c7" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="810.0" y="60.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">C</text>
+<rect x="900" y="0" width="120" height="120" fill="#fef3c7" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="960.0" y="60.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">B</text>
+<rect x="1020" y="0" width="60" height="120" fill="#fef3c7" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="1050.0" y="60.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">A</text>
+<rect x="720" y="0" width="360" height="120" fill="none" stroke="#000" stroke-width="5"/>
+<rect x="0" y="120" width="360" height="120" fill="#fef3c7" fill-opacity="0.35" stroke="none"/>
+<rect x="0" y="120" width="180" height="120" fill="#fef3c7" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="90.0" y="180.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">C</text>
+<rect x="180" y="120" width="120" height="120" fill="#fef3c7" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="240.0" y="180.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">B</text>
+<rect x="300" y="120" width="60" height="120" fill="#fef3c7" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="330.0" y="180.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">A</text>
+<rect x="0" y="120" width="360" height="120" fill="none" stroke="#000" stroke-width="5"/>
+<rect x="360" y="120" width="360" height="120" fill="#fce7f3" fill-opacity="0.35" stroke="none"/>
+<rect x="360" y="120" width="180" height="120" fill="#fce7f3" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="450.0" y="180.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">C</text>
+<rect x="540" y="120" width="120" height="120" fill="#fce7f3" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="600.0" y="180.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">B</text>
+<rect x="660" y="120" width="60" height="120" fill="#fce7f3" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="690.0" y="180.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">A</text>
+<rect x="360" y="120" width="360" height="120" fill="none" stroke="#000" stroke-width="5"/>
+<rect x="720" y="120" width="360" height="120" fill="#e9d5ff" fill-opacity="0.35" stroke="none"/>
+<rect x="720" y="120" width="180" height="120" fill="#e9d5ff" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="810.0" y="180.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">C</text>
+<rect x="900" y="120" width="120" height="120" fill="#e9d5ff" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="960.0" y="180.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">B</text>
+<rect x="1020" y="120" width="60" height="120" fill="#e9d5ff" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="1050.0" y="180.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">A</text>
+<rect x="720" y="120" width="360" height="120" fill="none" stroke="#000" stroke-width="5"/>
+<rect x="0" y="240" width="360" height="120" fill="#e9d5ff" fill-opacity="0.35" stroke="none"/>
+<rect x="0" y="240" width="180" height="120" fill="#e9d5ff" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="90.0" y="300.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">C</text>
+<rect x="180" y="240" width="120" height="120" fill="#e9d5ff" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="240.0" y="300.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">B</text>
+<rect x="300" y="240" width="60" height="120" fill="#e9d5ff" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="330.0" y="300.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">A</text>
+<rect x="0" y="240" width="360" height="120" fill="none" stroke="#000" stroke-width="5"/>
+<rect x="360" y="240" width="360" height="120" fill="#cffafe" fill-opacity="0.35" stroke="none"/>
+<rect x="360" y="240" width="180" height="120" fill="#cffafe" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="450.0" y="300.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">C</text>
+<rect x="540" y="240" width="120" height="120" fill="#cffafe" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="600.0" y="300.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">B</text>
+<rect x="660" y="240" width="60" height="120" fill="#cffafe" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="690.0" y="300.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">A</text>
+<rect x="360" y="240" width="360" height="120" fill="none" stroke="#000" stroke-width="5"/>
+<rect x="720" y="240" width="360" height="120" fill="#dbeafe" fill-opacity="0.35" stroke="none"/>
+<rect x="720" y="240" width="180" height="120" fill="#dbeafe" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="810.0" y="300.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">C</text>
+<rect x="900" y="240" width="120" height="120" fill="#dbeafe" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="960.0" y="300.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">B</text>
+<rect x="1020" y="240" width="60" height="120" fill="#dbeafe" fill-opacity="0.7" stroke="#222" stroke-width="2"/>
+<text x="1050.0" y="300.0" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="20" fill="#111">A</text>
+<rect x="720" y="240" width="360" height="120" fill="none" stroke="#000" stroke-width="5"/>
+</svg>
