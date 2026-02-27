@@ -8,7 +8,10 @@ from pathlib import Path
 
 from paver_patterns.catalog.loader import load_product_set
 from paver_patterns.domain.analysis import analyze_product
-from paver_patterns.engines.modular.solver import solve_modular_rectangle
+from paver_patterns.engines.modular.solver import (
+    solve_modular_rectangle,
+    solve_modular_rectangles,
+)
 from paver_patterns.render.svg import write_modular_svg
 
 app = typer.Typer(no_args_is_help=True)
@@ -53,26 +56,59 @@ def solve_modular_command(
     tiles_y: int = typer.Option(3, "--tiles-y", min=1),
     scale: int = typer.Option(60, "--scale", min=10),
     outline_stroke: int = typer.Option(5, "--outline-stroke", min=1),
+    max_solutions: int = typer.Option(1, "--max-solutions", min=1),
 ) -> None:
     product = load_product_set(path)
-    solution = solve_modular_rectangle(
+
+    if max_solutions == 1:
+        solution = solve_modular_rectangle(
+            product=product,
+            width_u=width_u,
+            height_u=height_u,
+            require_all_stones=require_all_stones,
+        )
+        payload = solution.model_dump()
+
+        if svg_out is not None:
+            written = write_modular_svg(
+                solution,
+                Path(svg_out),
+                scale=scale,
+                tiles_x=tiles_x,
+                tiles_y=tiles_y,
+                outline_stroke=outline_stroke,
+            )
+            payload["svg_out"] = str(written)
+
+        print(json.dumps(payload, indent=2))
+        return
+
+    batch = solve_modular_rectangles(
         product=product,
         width_u=width_u,
         height_u=height_u,
         require_all_stones=require_all_stones,
+        max_solutions=max_solutions,
     )
-
-    payload = solution.model_dump()
+    payload = batch.model_dump()
 
     if svg_out is not None:
-        written = write_modular_svg(
-            solution,
-            Path(svg_out),
-            scale=scale,
-            tiles_x=tiles_x,
-            tiles_y=tiles_y,
-            outline_stroke=outline_stroke,
-        )
-        payload["svg_out"] = str(written)
+        base = Path(svg_out)
+        written_paths: list[str] = []
+
+        for index, solution in enumerate(batch.solutions, start=1):
+            numbered = base.with_name(
+                f"{base.stem}_{index:02d}{base.suffix or '.svg'}")
+            written = write_modular_svg(
+                solution,
+                numbered,
+                scale=scale,
+                tiles_x=tiles_x,
+                tiles_y=tiles_y,
+                outline_stroke=outline_stroke,
+            )
+            written_paths.append(str(written))
+
+        payload["svg_out"] = written_paths
 
     print(json.dumps(payload, indent=2))
