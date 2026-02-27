@@ -12,7 +12,12 @@ from paver_patterns.engines.modular.solver import (
     solve_modular_rectangle,
     solve_modular_rectangles,
 )
-from paver_patterns.render.svg import write_modular_svg
+from paver_patterns.engines.coursed.solver import (
+    solve_coursed_row,
+    solve_coursed_rows,
+    solve_coursed_supertile,
+)
+from paver_patterns.render.svg import write_coursed_svg, write_modular_svg
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -110,5 +115,74 @@ def solve_modular_command(
             written_paths.append(str(written))
 
         payload["svg_out"] = written_paths
+
+    print(json.dumps(payload, indent=2))
+
+
+@app.command("solve-coursed-row")
+def solve_coursed_row_command(
+    path: str,
+    row_length_mm: int = typer.Option(..., "--row-length-mm", min=1),
+    require_all_stones: bool = typer.Option(
+        True, "--require-all-stones/--no-require-all-stones"
+    ),
+    max_solutions: int = typer.Option(1, "--max-solutions", min=1),
+) -> None:
+    product = load_product_set(path)
+
+    if max_solutions == 1:
+        solution = solve_coursed_row(
+            product=product,
+            row_length_mm=row_length_mm,
+            require_all_stones=require_all_stones,
+        )
+        print(solution.model_dump_json(indent=2))
+        return
+
+    batch = solve_coursed_rows(
+        product=product,
+        row_length_mm=row_length_mm,
+        require_all_stones=require_all_stones,
+        max_solutions=max_solutions,
+    )
+    print(batch.model_dump_json(indent=2))
+
+
+@app.command("solve-coursed")
+def solve_coursed_command(
+    path: str,
+    row_length_mm: int = typer.Option(..., "--row-length-mm", min=1),
+    row_count: int = typer.Option(..., "--row-count", min=1),
+    require_all_stones: bool = typer.Option(
+        True, "--require-all-stones/--no-require-all-stones"
+    ),
+    max_row_solutions: int = typer.Option(24, "--max-row-solutions", min=1),
+    svg_out: str | None = typer.Option(None, "--svg-out"),
+    tiles_x: int = typer.Option(3, "--tiles-x", min=1),
+    tiles_y: int = typer.Option(3, "--tiles-y", min=1),
+    scale: float = typer.Option(0.2, "--scale", min=0.01),
+    outline_stroke: int = typer.Option(5, "--outline-stroke", min=1),
+) -> None:
+    product = load_product_set(path)
+    solution = solve_coursed_supertile(
+        product=product,
+        row_length_mm=row_length_mm,
+        row_count=row_count,
+        require_all_stones=require_all_stones,
+        max_row_solutions=max_row_solutions,
+    )
+
+    payload = solution.model_dump()
+
+    if svg_out is not None:
+        written = write_coursed_svg(
+            solution,
+            Path(svg_out),
+            scale=scale,
+            tiles_x=tiles_x,
+            tiles_y=tiles_y,
+            outline_stroke=outline_stroke,
+        )
+        payload["svg_out"] = str(written)
 
     print(json.dumps(payload, indent=2))
