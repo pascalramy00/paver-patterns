@@ -1,0 +1,39 @@
+{
+  "slug": "coursed-demo-01",
+  "name": "Coursed Demo 01",
+  "manufacturer": null,
+  "joint": {
+    "mode": "uniform",
+    "width_mm": 0
+  },
+  "hints": {
+    "preferred_repeat_max_width_mm": 2400,
+    "preferred_repeat_max_height_mm": 2400
+  },
+  "stones": [
+    {
+      "key": "A",
+      "width_mm": 166,
+      "height_mm": 121,
+      "rotation_policy": "forbid"
+    },
+    {
+      "key": "B",
+      "width_mm": 204,
+      "height_mm": 121,
+      "rotation_policy": "forbid"
+    },
+    {
+      "key": "C",
+      "width_mm": 242,
+      "height_mm": 121,
+      "rotation_policy": "forbid"
+    },
+    {
+      "key": "D",
+      "width_mm": 280,
+      "height_mm": 121,
+      "rotation_policy": "forbid"
+    }
+  ]
+}

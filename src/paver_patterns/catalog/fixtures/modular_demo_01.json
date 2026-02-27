@@ -1,0 +1,36 @@
+{
+  "slug": "modular-demo-01",
+  "name": "Modular Demo 01",
+  "manufacturer": null,
+  "joint": {
+    "mode": "uniform",
+    "width_mm": 0
+  },
+  "hints": {
+    "preferred_repeat_max_width_mm": 2400,
+    "preferred_repeat_max_height_mm": 2400
+  },
+  "stones": [
+    {
+      "key": "A",
+      "width_mm": 165,
+      "height_mm": 330,
+      "rotation_policy": "allow",
+      "pallet_units": 32
+    },
+    {
+      "key": "B",
+      "width_mm": 330,
+      "height_mm": 330,
+      "rotation_policy": "allow",
+      "pallet_units": 32
+    },
+    {
+      "key": "C",
+      "width_mm": 495,
+      "height_mm": 330,
+      "rotation_policy": "allow",
+      "pallet_units": 16
+    }
+  ]
+}
