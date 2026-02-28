@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 from paver_patterns.domain.coursed_analysis import analyze_coursed_product
 from paver_patterns.domain.modular_analysis import analyze_modular_product
+from paver_patterns.scoring.pallet_alignment import evaluate_pallet_alignment
 from paver_patterns.domain.models import ProductSet
 from paver_patterns.engines.coursed.solver import CoursedSupertileSolution
 from paver_patterns.engines.modular.solver import ModularSolveResult
@@ -15,6 +16,7 @@ class PatternScore(BaseModel):
     size_score: float
     diversity_score: float
     seam_score: float
+    pallet_score: float | None = None
     metrics: dict[str, int | float] = Field(default_factory=dict)
     notes: list[str] = Field(default_factory=list)
 
@@ -28,11 +30,20 @@ def _weighted_composite(
     size_score: float,
     diversity_score: float,
     seam_score: float,
+    pallet_score: float | None = None,
 ) -> float:
+    if pallet_score is None:
+        return _clamp_score(
+            0.35 * size_score
+            + 0.25 * diversity_score
+            + 0.40 * seam_score
+        )
+
     return _clamp_score(
-        0.35 * size_score
-        + 0.25 * diversity_score
-        + 0.40 * seam_score
+        0.25 * size_score
+        + 0.20 * diversity_score
+        + 0.30 * seam_score
+        + 0.25 * pallet_score
     )
 
 
@@ -136,16 +147,24 @@ def score_modular_solution(
     if len(solution.usage_counts) == len(analysis.stones):
         notes.append("uses all available stone types")
 
+    pallet_score, pallet_metrics, pallet_notes = evaluate_pallet_alignment(
+        product,
+        solution.usage_counts,
+    )
+    notes.extend(pallet_notes)
+
     return PatternScore(
         kind="modular",
         composite_score=_weighted_composite(
             size_score=size_score,
             diversity_score=diversity_score,
             seam_score=seam_score,
+            pallet_score=pallet_score,
         ),
         size_score=size_score,
         diversity_score=diversity_score,
         seam_score=seam_score,
+        pallet_score=pallet_score,
         metrics={
             "actual_area_mm2": actual_area_mm2,
             "preferred_area_mm2": preferred_area_mm2,
@@ -153,6 +172,7 @@ def score_modular_solution(
             "horizontal_full_cuts": horizontal_full_cuts,
             "max_vertical_run": max_vertical_run,
             "max_horizontal_run": max_horizontal_run,
+            **pallet_metrics,
         },
         notes=notes,
     )
@@ -194,22 +214,31 @@ def score_coursed_supertile(
     if len(solution.usage_counts) == len(analysis.stones):
         notes.append("uses all available stone types")
 
+    pallet_score, pallet_metrics, pallet_notes = evaluate_pallet_alignment(
+        product,
+        solution.usage_counts,
+    )
+    notes.extend(pallet_notes)
+
     return PatternScore(
         kind="coursed",
         composite_score=_weighted_composite(
             size_score=size_score,
             diversity_score=diversity_score,
             seam_score=seam_score,
+            pallet_score=pallet_score,
         ),
         size_score=size_score,
         diversity_score=diversity_score,
         seam_score=seam_score,
+        pallet_score=pallet_score,
         metrics={
             "actual_area_mm2": actual_area_mm2,
             "preferred_area_mm2": preferred_area_mm2,
             "total_shared_adjacent_joints": solution.total_shared_adjacent_joints,
             "total_possible_shared_joints": total_possible_shared,
             "shared_joint_ratio": round(shared_ratio, 6),
+            **pallet_metrics,
         },
         notes=notes,
     )

@@ -21,7 +21,9 @@ def test_score_modular_solution_returns_breakdown() -> None:
     assert score.kind == "modular"
     assert 0 <= score.composite_score <= 100
     assert 0 <= score.seam_score <= 100
-    assert score.metrics["vertical_full_cuts"] >= 1
+    assert score.pallet_score is not None
+    assert score.metrics["best_repeat_multiplier"] >= 1
+    assert score.metrics["total_leftover_units"] >= 0
 
 
 def test_score_coursed_supertile_returns_breakdown() -> None:
@@ -39,4 +41,5 @@ def test_score_coursed_supertile_returns_breakdown() -> None:
     assert score.kind == "coursed"
     assert 0 <= score.composite_score <= 100
     assert 0 <= score.seam_score <= 100
+    assert score.pallet_score is None
     assert score.metrics["total_shared_adjacent_joints"] == 0
