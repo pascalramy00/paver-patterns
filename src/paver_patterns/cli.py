@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import typer
-
-from pathlib import Path
 
 from paver_patterns.catalog.loader import load_product_set
 from paver_patterns.domain.analysis import analyze_product
@@ -17,7 +16,13 @@ from paver_patterns.engines.coursed.solver import (
     solve_coursed_rows,
     solve_coursed_supertile,
 )
+
 from paver_patterns.render.svg import write_coursed_svg, write_modular_svg
+
+from paver_patterns.scoring.pattern_score import (
+    score_coursed_supertile,
+    score_modular_solution,
+)
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -49,6 +54,7 @@ def inspect_command(path: str) -> None:
 
 
 @app.command("solve-modular")
+@app.command("solve-modular")
 def solve_modular_command(
     path: str,
     width_u: int = typer.Option(..., "--width-u", min=1),
@@ -73,6 +79,8 @@ def solve_modular_command(
             require_all_stones=require_all_stones,
         )
         payload = solution.model_dump()
+        payload["score"] = score_modular_solution(
+            product, solution).model_dump()
 
         if svg_out is not None:
             written = write_modular_svg(
@@ -95,13 +103,27 @@ def solve_modular_command(
         require_all_stones=require_all_stones,
         max_solutions=max_solutions,
     )
+
+    ranked_pairs = [
+        (solution, score_modular_solution(product, solution))
+        for solution in batch.solutions
+    ]
+    ranked_pairs.sort(key=lambda pair: pair[1].composite_score, reverse=True)
+
     payload = batch.model_dump()
+    payload["solutions"] = [
+        {
+            **solution.model_dump(),
+            "score": score.model_dump(),
+        }
+        for solution, score in ranked_pairs
+    ]
 
     if svg_out is not None:
         base = Path(svg_out)
         written_paths: list[str] = []
 
-        for index, solution in enumerate(batch.solutions, start=1):
+        for index, (solution, _) in enumerate(ranked_pairs, start=1):
             numbered = base.with_name(
                 f"{base.stem}_{index:02d}{base.suffix or '.svg'}")
             written = write_modular_svg(
@@ -173,6 +195,7 @@ def solve_coursed_command(
     )
 
     payload = solution.model_dump()
+    payload["score"] = score_coursed_supertile(product, solution).model_dump()
 
     if svg_out is not None:
         written = write_coursed_svg(
