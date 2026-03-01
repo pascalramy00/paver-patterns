@@ -20,7 +20,6 @@ class ModularStone(BaseModel):
     height_mm: int
     width_u: int = Field(gt=0)
     height_u: int = Field(gt=0)
-    pallet_units: int | None = None
     variants: list[ModularVariant] = Field(default_factory=list)
 
 
@@ -83,7 +82,6 @@ def analyze_modular_product(product: ProductSet) -> ModularProductAnalysis:
                 height_mm=stone.height_mm,
                 width_u=stone.width_mm // module_mm,
                 height_u=stone.height_mm // module_mm,
-                pallet_units=stone.pallet_units,
                 variants=_variants_for_stone(stone, module_mm),
             )
         )

@@ -11,7 +11,6 @@ class CoursedStone(BaseModel):
     key: str
     length_mm: int = Field(gt=0)
     course_height_mm: int = Field(gt=0)
-    pallet_units: int | None = None
 
 
 class CoursedProductAnalysis(BaseModel):
@@ -63,7 +62,6 @@ def analyze_coursed_product(product: ProductSet) -> CoursedProductAnalysis:
                 key=stone.key,
                 length_mm=length_mm,
                 course_height_mm=course_height_mm,
-                pallet_units=stone.pallet_units,
             )
         )
 
