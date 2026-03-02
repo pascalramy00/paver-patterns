@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 from pydantic import BaseModel, Field
 
 from paver_patterns.domain.coursed_analysis import analyze_coursed_product
@@ -16,6 +18,8 @@ class PatternScore(BaseModel):
     size_score: float
     diversity_score: float
     seam_score: float
+    balance_score: float | None = None
+    structure_score: float | None = None
     pallet_score: float | None = None
     metrics: dict[str, int | float] = Field(default_factory=dict)
     notes: list[str] = Field(default_factory=list)
@@ -25,25 +29,137 @@ def _clamp_score(value: float) -> float:
     return round(max(0.0, min(100.0, value)), 3)
 
 
-def _weighted_composite(
+def _usage_balance_score(
+    usage_counts: dict[str, int],
+    total_stone_count: int,
+) -> float:
+    if total_stone_count <= 1:
+        return 100.0
+
+    total_used = sum(max(0, count) for count in usage_counts.values())
+    if total_used <= 0:
+        return 0.0
+
+    entropy = 0.0
+    for count in usage_counts.values():
+        if count <= 0:
+            continue
+        p = count / total_used
+        entropy -= p * math.log(p)
+
+    max_entropy = math.log(total_stone_count)
+    if max_entropy <= 0:
+        return 100.0
+
+    return _clamp_score(100.0 * (entropy / max_entropy))
+
+
+def _signature_diversity_score(signatures: list[tuple]) -> float:
+    if len(signatures) <= 1:
+        return 100.0
+    return _clamp_score(100.0 * (len(set(signatures)) / len(signatures)))
+
+
+def _modular_structure_score(
+    grid: list[list[int]],
+    width: int,
+    height: int,
+) -> tuple[float, float, float]:
+    if width <= 1:
+        row_score = 100.0
+    else:
+        row_signatures = [
+            tuple(grid[y][x] != grid[y][x + 1] for x in range(width - 1))
+            for y in range(height)
+        ]
+        row_score = _signature_diversity_score(row_signatures)
+
+    if height <= 1:
+        column_score = 100.0
+    else:
+        column_signatures = [
+            tuple(grid[y][x] != grid[y + 1][x] for y in range(height - 1))
+            for x in range(width)
+        ]
+        column_score = _signature_diversity_score(column_signatures)
+
+    structure_score = _clamp_score(0.5 * row_score + 0.5 * column_score)
+    return structure_score, row_score, column_score
+
+
+def _coursed_structure_score(
+    solution: CoursedSupertileSolution,
+) -> tuple[float, float, float]:
+    row_signatures = [
+        tuple((placement.stone_key, placement.length_mm)
+              for placement in row.row.placements)
+        for row in solution.rows
+    ]
+    joint_signatures = [
+        tuple(row.internal_joint_positions_mm)
+        for row in solution.rows
+    ]
+
+    row_score = _signature_diversity_score(row_signatures)
+    joint_score = _signature_diversity_score(joint_signatures)
+    structure_score = _clamp_score(0.55 * row_score + 0.45 * joint_score)
+
+    return structure_score, row_score, joint_score
+
+
+def _modular_composite_score(
     *,
     size_score: float,
     diversity_score: float,
     seam_score: float,
-    pallet_score: float | None = None,
+    balance_score: float,
+    structure_score: float,
+    pallet_score: float | None,
 ) -> float:
     if pallet_score is None:
         return _clamp_score(
-            0.35 * size_score
-            + 0.25 * diversity_score
-            + 0.40 * seam_score
+            0.18 * size_score
+            + 0.12 * diversity_score
+            + 0.30 * seam_score
+            + 0.22 * balance_score
+            + 0.18 * structure_score
         )
 
     return _clamp_score(
-        0.25 * size_score
-        + 0.20 * diversity_score
-        + 0.30 * seam_score
-        + 0.25 * pallet_score
+        0.15 * size_score
+        + 0.10 * diversity_score
+        + 0.24 * seam_score
+        + 0.18 * balance_score
+        + 0.13 * structure_score
+        + 0.20 * pallet_score
+    )
+
+
+def _coursed_composite_score(
+    *,
+    size_score: float,
+    diversity_score: float,
+    seam_score: float,
+    balance_score: float,
+    structure_score: float,
+    pallet_score: float | None,
+) -> float:
+    if pallet_score is None:
+        return _clamp_score(
+            0.18 * size_score
+            + 0.12 * diversity_score
+            + 0.28 * seam_score
+            + 0.16 * balance_score
+            + 0.26 * structure_score
+        )
+
+    return _clamp_score(
+        0.14 * size_score
+        + 0.10 * diversity_score
+        + 0.24 * seam_score
+        + 0.14 * balance_score
+        + 0.18 * structure_score
+        + 0.20 * pallet_score
     )
 
 
@@ -105,6 +221,15 @@ def score_modular_solution(
         total_stone_count=len(analysis.stones),
     )
 
+    all_usage_counts = {
+        stone.key: solution.usage_counts.get(stone.key, 0)
+        for stone in analysis.stones
+    }
+    balance_score = _usage_balance_score(
+        usage_counts=all_usage_counts,
+        total_stone_count=len(analysis.stones),
+    )
+
     grid = _modular_owner_grid(solution)
     width = solution.board_width_u
     height = solution.board_height_u
@@ -141,11 +266,21 @@ def score_modular_solution(
         )
     )
 
+    structure_score, row_pattern_score, column_pattern_score = _modular_structure_score(
+        grid=grid,
+        width=width,
+        height=height,
+    )
+
     notes: list[str] = []
     if vertical_full_cuts or horizontal_full_cuts:
         notes.append("contains full internal seam cuts")
     if len(solution.usage_counts) == len(analysis.stones):
         notes.append("uses all available stone types")
+    if balance_score >= 85.0:
+        notes.append("stone usage is well balanced")
+    if structure_score < 60.0:
+        notes.append("layout shows repetitive row or column seam structure")
 
     pallet_score, pallet_metrics, pallet_notes = evaluate_pallet_alignment(
         product,
@@ -155,15 +290,19 @@ def score_modular_solution(
 
     return PatternScore(
         kind="modular",
-        composite_score=_weighted_composite(
+        composite_score=_modular_composite_score(
             size_score=size_score,
             diversity_score=diversity_score,
             seam_score=seam_score,
+            balance_score=balance_score,
+            structure_score=structure_score,
             pallet_score=pallet_score,
         ),
         size_score=size_score,
         diversity_score=diversity_score,
         seam_score=seam_score,
+        balance_score=balance_score,
+        structure_score=structure_score,
         pallet_score=pallet_score,
         metrics={
             "actual_area_mm2": actual_area_mm2,
@@ -172,6 +311,8 @@ def score_modular_solution(
             "horizontal_full_cuts": horizontal_full_cuts,
             "max_vertical_run": max_vertical_run,
             "max_horizontal_run": max_horizontal_run,
+            "row_pattern_score": row_pattern_score,
+            "column_pattern_score": column_pattern_score,
             **pallet_metrics,
         },
         notes=notes,
@@ -197,6 +338,15 @@ def score_coursed_supertile(
         total_stone_count=len(analysis.stones),
     )
 
+    all_usage_counts = {
+        stone.key: solution.usage_counts.get(stone.key, 0)
+        for stone in analysis.stones
+    }
+    balance_score = _usage_balance_score(
+        usage_counts=all_usage_counts,
+        total_stone_count=len(analysis.stones),
+    )
+
     total_possible_shared = sum(
         len(row.internal_joint_positions_mm)
         for row in solution.rows[1:]
@@ -208,11 +358,35 @@ def score_coursed_supertile(
         shared_ratio = solution.total_shared_adjacent_joints / total_possible_shared
         seam_score = _clamp_score(100.0 * (1.0 - shared_ratio))
 
+    structure_score, row_signature_score, joint_signature_score = _coursed_structure_score(
+        solution
+    )
+
+    row_signatures = [
+        tuple((placement.stone_key, placement.length_mm)
+              for placement in row.row.placements)
+        for row in solution.rows
+    ]
+    joint_signatures = [
+        tuple(row.internal_joint_positions_mm)
+        for row in solution.rows
+    ]
+    repeated_row_signature_count = len(
+        row_signatures) - len(set(row_signatures))
+    repeated_joint_signature_count = len(
+        joint_signatures) - len(set(joint_signatures))
+
     notes: list[str] = []
     if solution.total_shared_adjacent_joints == 0:
         notes.append("no shared adjacent row joints")
     if len(solution.usage_counts) == len(analysis.stones):
         notes.append("uses all available stone types")
+    if balance_score >= 85.0:
+        notes.append("stone usage is well balanced")
+    if repeated_row_signature_count > 0:
+        notes.append("some row compositions repeat")
+    if repeated_joint_signature_count > 0:
+        notes.append("some joint patterns repeat across rows")
 
     pallet_score, pallet_metrics, pallet_notes = evaluate_pallet_alignment(
         product,
@@ -222,15 +396,19 @@ def score_coursed_supertile(
 
     return PatternScore(
         kind="coursed",
-        composite_score=_weighted_composite(
+        composite_score=_coursed_composite_score(
             size_score=size_score,
             diversity_score=diversity_score,
             seam_score=seam_score,
+            balance_score=balance_score,
+            structure_score=structure_score,
             pallet_score=pallet_score,
         ),
         size_score=size_score,
         diversity_score=diversity_score,
         seam_score=seam_score,
+        balance_score=balance_score,
+        structure_score=structure_score,
         pallet_score=pallet_score,
         metrics={
             "actual_area_mm2": actual_area_mm2,
@@ -238,6 +416,10 @@ def score_coursed_supertile(
             "total_shared_adjacent_joints": solution.total_shared_adjacent_joints,
             "total_possible_shared_joints": total_possible_shared,
             "shared_joint_ratio": round(shared_ratio, 6),
+            "row_signature_score": row_signature_score,
+            "joint_signature_score": joint_signature_score,
+            "repeated_row_signature_count": repeated_row_signature_count,
+            "repeated_joint_signature_count": repeated_joint_signature_count,
             **pallet_metrics,
         },
         notes=notes,

@@ -85,3 +85,105 @@ class CoursedSupertileResponse(BaseModel):
     result: CoursedSupertileSolution
     score: PatternScore
     svg_out: str | None = None
+
+
+class SuggestModularDimensionsOptions(BaseModel):
+    product_path: str
+    max_suggestions: int = Field(default=12, ge=1)
+    require_all_stones: bool = True
+    min_width_u: int | None = Field(default=None, ge=1)
+    min_height_u: int | None = Field(default=None, ge=1)
+
+
+class SuggestCoursedDimensionsOptions(BaseModel):
+    product_path: str
+    max_suggestions: int = Field(default=12, ge=1)
+    require_all_stones: bool = True
+    min_row_count: int = Field(default=1, ge=1)
+    max_row_count: int | None = Field(default=None, ge=1)
+
+
+class ModularDimensionSuggestion(BaseModel):
+    width_u: int
+    height_u: int
+    board_width_mm: int
+    board_height_mm: int
+    area_u2: int
+    score: float
+    notes: list[str] = Field(default_factory=list)
+
+
+class SuggestModularDimensionsResponse(BaseModel):
+    slug: str
+    name: str
+    module_mm: int
+    suggestions: list[ModularDimensionSuggestion]
+    notes: list[str] = Field(default_factory=list)
+
+
+class CoursedDimensionSuggestion(BaseModel):
+    row_length_mm: int
+    row_count: int
+    total_height_mm: int
+    area_mm2: int
+    score: float
+    notes: list[str] = Field(default_factory=list)
+
+
+class SuggestCoursedDimensionsResponse(BaseModel):
+    slug: str
+    name: str
+    course_height_mm: int
+    suggestions: list[CoursedDimensionSuggestion]
+    notes: list[str] = Field(default_factory=list)
+
+
+class SearchModularPatternsOptions(BaseModel):
+    product_path: str
+    max_suggestions: int = Field(default=12, ge=1)
+    max_results: int = Field(default=6, ge=1)
+    require_all_stones: bool = True
+    min_width_u: int | None = Field(default=None, ge=1)
+    min_height_u: int | None = Field(default=None, ge=1)
+
+
+class SearchCoursedPatternsOptions(BaseModel):
+    product_path: str
+    max_suggestions: int = Field(default=12, ge=1)
+    max_results: int = Field(default=6, ge=1)
+    require_all_stones: bool = True
+    min_row_count: int = Field(default=1, ge=1)
+    max_row_count: int | None = Field(default=None, ge=1)
+    max_row_solutions: int = Field(default=24, ge=1)
+
+
+class ModularSearchHit(BaseModel):
+    suggestion: ModularDimensionSuggestion
+    result: ModularSolveResult
+    score: PatternScore
+
+
+class CoursedSearchHit(BaseModel):
+    suggestion: CoursedDimensionSuggestion
+    result: CoursedSupertileSolution
+    score: PatternScore
+
+
+class SearchModularPatternsResponse(BaseModel):
+    slug: str
+    name: str
+    module_mm: int
+    suggestions_considered: int
+    solved_count: int
+    results: list[ModularSearchHit]
+    notes: list[str] = Field(default_factory=list)
+
+
+class SearchCoursedPatternsResponse(BaseModel):
+    slug: str
+    name: str
+    course_height_mm: int
+    suggestions_considered: int
+    solved_count: int
+    results: list[CoursedSearchHit]
+    notes: list[str] = Field(default_factory=list)
