@@ -13,12 +13,16 @@ from paver_patterns.application.types import (
     ModularSearchHit,
     SuggestCoursedDimensionsOptions,
     SuggestModularDimensionsOptions,
-    ModularSolveResult,
-    CoursedSupertileSolution
 )
 from paver_patterns.catalog.loader import load_product_set
-from paver_patterns.engines.coursed.solver import solve_coursed_supertile
-from paver_patterns.engines.modular.solver import solve_modular_rectangle
+from paver_patterns.engines.coursed.solver import (
+    CoursedSupertileSolution,
+    solve_coursed_supertile,
+)
+from paver_patterns.engines.modular.solver import (
+    ModularSolveResult,
+    solve_modular_rectangle,
+)
 from paver_patterns.scoring.pattern_score import (
     score_coursed_supertile,
     score_modular_solution,
@@ -26,6 +30,7 @@ from paver_patterns.scoring.pattern_score import (
 
 # TODO Improvements
 # allow multiple solutions per suggested dimension
+# maybe expose search flows via CLI later if useful
 # then start shaping toward periodic/sheared search later
 
 
@@ -53,6 +58,134 @@ def _coursed_result_signature(result: CoursedSupertileSolution) -> tuple:
         )
         for super_row in result.rows
     )
+
+
+def _modular_similarity(a: ModularSearchHit, b: ModularSearchHit) -> float:
+    score = 0.0
+
+    if (
+        a.result.board_width_u == b.result.board_width_u
+        and a.result.board_height_u == b.result.board_height_u
+    ):
+        score += 0.35
+
+    a_usage = set((k, v) for k, v in a.result.usage_counts.items() if v > 0)
+    b_usage = set((k, v) for k, v in b.result.usage_counts.items() if v > 0)
+    usage_union = len(a_usage | b_usage)
+    if usage_union > 0:
+        score += 0.25 * (len(a_usage & b_usage) / usage_union)
+
+    a_sig = set(_modular_result_signature(a.result))
+    b_sig = set(_modular_result_signature(b.result))
+    placement_union = len(a_sig | b_sig)
+    if placement_union > 0:
+        score += 0.40 * (len(a_sig & b_sig) / placement_union)
+
+    return min(1.0, score)
+
+
+def _coursed_similarity(a: CoursedSearchHit, b: CoursedSearchHit) -> float:
+    score = 0.0
+
+    if a.result.row_count == b.result.row_count:
+        score += 0.20
+
+    if a.result.row_length_mm == b.result.row_length_mm:
+        score += 0.20
+
+    a_row_sig = _coursed_result_signature(a.result)
+    b_row_sig = _coursed_result_signature(b.result)
+    row_union = len(set(a_row_sig) | set(b_row_sig))
+    if row_union > 0:
+        score += 0.35 * (len(set(a_row_sig) & set(b_row_sig)) / row_union)
+
+    a_joint_sig = {
+        tuple(row.internal_joint_positions_mm) for row in a.result.rows
+    }
+    b_joint_sig = {
+        tuple(row.internal_joint_positions_mm) for row in b.result.rows
+    }
+    joint_union = len(a_joint_sig | b_joint_sig)
+    if joint_union > 0:
+        score += 0.25 * (len(a_joint_sig & b_joint_sig) / joint_union)
+
+    return min(1.0, score)
+
+
+def _select_diverse_modular_hits(
+    hits: list[ModularSearchHit],
+    max_results: int,
+) -> tuple[list[ModularSearchHit], int]:
+    if max_results <= 0 or not hits:
+        return [], 0
+
+    remaining = list(hits)
+    selected: list[ModularSearchHit] = []
+    penalty_count = 0
+
+    while remaining and len(selected) < max_results:
+        best_index = 0
+        best_adjusted_score: float | None = None
+
+        for index, candidate in enumerate(remaining):
+            base_score = candidate.score.composite_score
+            if not selected:
+                adjusted_score = base_score
+            else:
+                max_similarity = max(
+                    _modular_similarity(candidate, chosen)
+                    for chosen in selected
+                )
+                penalty = 18.0 * max_similarity
+                adjusted_score = base_score - penalty
+                if penalty >= 1.0:
+                    penalty_count += 1
+
+            if best_adjusted_score is None or adjusted_score > best_adjusted_score:
+                best_adjusted_score = adjusted_score
+                best_index = index
+
+        selected.append(remaining.pop(best_index))
+
+    return selected, penalty_count
+
+
+def _select_diverse_coursed_hits(
+    hits: list[CoursedSearchHit],
+    max_results: int,
+) -> tuple[list[CoursedSearchHit], int]:
+    if max_results <= 0 or not hits:
+        return [], 0
+
+    remaining = list(hits)
+    selected: list[CoursedSearchHit] = []
+    penalty_count = 0
+
+    while remaining and len(selected) < max_results:
+        best_index = 0
+        best_adjusted_score: float | None = None
+
+        for index, candidate in enumerate(remaining):
+            base_score = candidate.score.composite_score
+            if not selected:
+                adjusted_score = base_score
+            else:
+                max_similarity = max(
+                    _coursed_similarity(candidate, chosen)
+                    for chosen in selected
+                )
+                penalty = 18.0 * max_similarity
+                adjusted_score = base_score - penalty
+                if penalty >= 1.0:
+                    penalty_count += 1
+
+            if best_adjusted_score is None or adjusted_score > best_adjusted_score:
+                best_adjusted_score = adjusted_score
+                best_index = index
+
+        selected.append(remaining.pop(best_index))
+
+    return selected, penalty_count
 
 
 def search_modular_patterns(
@@ -112,12 +245,19 @@ def search_modular_patterns(
         deduped_hits.append(item)
 
     duplicate_count = len(raw_hits) - len(deduped_hits)
+    diverse_hits, diversity_penalty_count = _select_diverse_modular_hits(
+        deduped_hits,
+        options.max_results,
+    )
 
     notes = list(suggested.notes)
     notes.append(
         "results are ranked across successfully solved suggested dimensions")
     if duplicate_count > 0:
         notes.append(f"{duplicate_count} duplicate modular result(s) removed")
+    if diversity_penalty_count > 0:
+        notes.append(
+            "diversity-aware selection applied to avoid overly similar modular results")
 
     return SearchModularPatternsResponse(
         slug=suggested.slug,
@@ -125,7 +265,7 @@ def search_modular_patterns(
         module_mm=suggested.module_mm,
         suggestions_considered=len(suggested.suggestions),
         solved_count=len(deduped_hits),
-        results=deduped_hits[: options.max_results],
+        results=diverse_hits,
         notes=notes,
     )
 
@@ -189,12 +329,19 @@ def search_coursed_patterns(
         deduped_hits.append(item)
 
     duplicate_count = len(raw_hits) - len(deduped_hits)
+    diverse_hits, diversity_penalty_count = _select_diverse_coursed_hits(
+        deduped_hits,
+        options.max_results,
+    )
 
     notes = list(suggested.notes)
     notes.append(
         "results are ranked across successfully solved suggested dimensions")
     if duplicate_count > 0:
         notes.append(f"{duplicate_count} duplicate coursed result(s) removed")
+    if diversity_penalty_count > 0:
+        notes.append(
+            "diversity-aware selection applied to avoid overly similar coursed results")
 
     return SearchCoursedPatternsResponse(
         slug=suggested.slug,
@@ -202,6 +349,6 @@ def search_coursed_patterns(
         course_height_mm=suggested.course_height_mm,
         suggestions_considered=len(suggested.suggestions),
         solved_count=len(deduped_hits),
-        results=deduped_hits[: options.max_results],
+        results=diverse_hits,
         notes=notes,
     )

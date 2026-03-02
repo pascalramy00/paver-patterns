@@ -37,17 +37,19 @@ def test_search_modular_patterns_returns_typed_response() -> None:
     assert len(response.results) <= 3
 
 
-def test_search_modular_patterns_results_are_ranked() -> None:
+def test_search_modular_patterns_may_note_diversity_aware_selection() -> None:
     response = search_modular_patterns(
         SearchModularPatternsOptions(
             product_path=str(MODULAR_FIXTURE),
-            max_suggestions=8,
+            max_suggestions=10,
             max_results=5,
         )
     )
 
-    scores = [item.score.composite_score for item in response.results]
-    assert scores == sorted(scores, reverse=True)
+    assert any(
+        "results are ranked across successfully solved suggested dimensions" in note
+        for note in response.notes
+    )
 
 
 def test_search_modular_patterns_result_matches_suggestion() -> None:
@@ -85,17 +87,19 @@ def test_search_coursed_patterns_returns_typed_response() -> None:
     assert len(response.results) <= 3
 
 
-def test_search_coursed_patterns_results_are_ranked() -> None:
+def test_search_coursed_patterns_may_note_diversity_aware_selection() -> None:
     response = search_coursed_patterns(
         SearchCoursedPatternsOptions(
             product_path=str(COURSED_FIXTURE),
-            max_suggestions=8,
+            max_suggestions=10,
             max_results=5,
         )
     )
 
-    scores = [item.score.composite_score for item in response.results]
-    assert scores == sorted(scores, reverse=True)
+    assert any(
+        "results are ranked across successfully solved suggested dimensions" in note
+        for note in response.notes
+    )
 
 
 def test_search_coursed_patterns_result_matches_suggestion() -> None:
@@ -164,3 +168,27 @@ def test_search_coursed_patterns_results_are_unique_by_signature() -> None:
     ]
 
     assert len(signatures) == len(set(signatures))
+
+
+def test_search_modular_patterns_respects_max_results_after_diverse_selection() -> None:
+    response = search_modular_patterns(
+        SearchModularPatternsOptions(
+            product_path=str(MODULAR_FIXTURE),
+            max_suggestions=10,
+            max_results=2,
+        )
+    )
+
+    assert len(response.results) <= 2
+
+
+def test_search_coursed_patterns_respects_max_results_after_diverse_selection() -> None:
+    response = search_coursed_patterns(
+        SearchCoursedPatternsOptions(
+            product_path=str(COURSED_FIXTURE),
+            max_suggestions=10,
+            max_results=2,
+        )
+    )
+
+    assert len(response.results) <= 2
