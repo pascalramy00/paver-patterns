@@ -65,6 +65,7 @@ def _evaluate_mixed_pallet_alignment(
             "total_ordered_units": total_ordered_units,
             "total_leftover_units": total_leftover_units,
             "leftover_ratio": round(leftover_ratio, 6),
+            "exact_fit": 1 if total_leftover_units == 0 else 0,
             "pallet_types_considered": len(pallet_mix),
             "used_pallet_types": len(used_keys),
         }
@@ -98,19 +99,26 @@ def _evaluate_mixed_pallet_alignment(
     pallet_multiplier_ratio = (
         (best_pallet_multiplier - 1) / max(1, max_repeat_multiplier - 1)
     )
+
+    leftover_penalty = leftover_ratio ** 0.75
     pallet_score = max(
         0.0,
         min(
             100.0,
-            100.0 * (1.0 - 0.85 * leftover_ratio -
-                     0.15 * pallet_multiplier_ratio),
+            100.0 * (1.0 - 0.92 * leftover_penalty -
+                     0.08 * pallet_multiplier_ratio),
         ),
     )
+
+    if total_leftover_units == 0:
+        pallet_score = min(100.0, pallet_score + 12.0)
+
     pallet_score = round(pallet_score, 3)
 
     notes: list[str] = ["inventory mode: mixed pallet"]
     if total_leftover_units == 0:
         notes.append("exact mixed-pallet alignment found within search window")
+        notes.append("zero pallet waste at the best repeat multiplier")
     else:
         notes.append(
             f"best mixed-pallet alignment found at repeat multiplier {best_repeat_multiplier} and pallet multiplier {best_pallet_multiplier}"
@@ -171,6 +179,7 @@ def _evaluate_per_stone_pallet_alignment(
             "total_ordered_units": total_ordered_units,
             "total_leftover_units": total_leftover_units,
             "leftover_ratio": round(leftover_ratio, 6),
+            "exact_fit": 1 if total_leftover_units == 0 else 0,
             "pallet_types_considered": len(pallet_units_by_key),
             "used_pallet_types": used_type_count,
         }
@@ -201,19 +210,26 @@ def _evaluate_per_stone_pallet_alignment(
     multiplier_ratio = (
         (best_repeat_multiplier - 1) / max(1, max_repeat_multiplier - 1)
     )
+
+    leftover_penalty = leftover_ratio ** 0.75
     pallet_score = max(
         0.0,
         min(
             100.0,
-            100.0 * (1.0 - 0.80 * leftover_ratio - 0.20 * multiplier_ratio),
+            100.0 * (1.0 - 0.90 * leftover_penalty - 0.10 * multiplier_ratio),
         ),
     )
+
+    if total_leftover_units == 0:
+        pallet_score = min(100.0, pallet_score + 12.0)
+
     pallet_score = round(pallet_score, 3)
 
     notes: list[str] = ["inventory mode: per-stone pallet"]
     if total_leftover_units == 0:
         notes.append(
             "exact per-stone pallet alignment found within search window")
+        notes.append("zero pallet waste at the best repeat multiplier")
     else:
         notes.append(
             f"best per-stone pallet alignment found at repeat multiplier {best_repeat_multiplier}"

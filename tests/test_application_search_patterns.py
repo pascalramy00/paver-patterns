@@ -192,3 +192,31 @@ def test_search_coursed_patterns_respects_max_results_after_diverse_selection() 
     )
 
     assert len(response.results) <= 2
+
+
+def test_search_modular_patterns_can_use_multiple_solutions_per_suggestion() -> None:
+    response = search_modular_patterns(
+        SearchModularPatternsOptions(
+            product_path=str(MODULAR_FIXTURE),
+            max_suggestions=4,
+            max_results=10,
+            max_solutions_per_suggestion=4,
+        )
+    )
+
+    assert response.suggestions_considered >= 1
+    assert response.solved_count >= 1
+    assert len(response.results) >= 1
+
+
+def test_search_modular_patterns_respects_max_results_with_multi_solution_search() -> None:
+    response = search_modular_patterns(
+        SearchModularPatternsOptions(
+            product_path=str(MODULAR_FIXTURE),
+            max_suggestions=6,
+            max_results=3,
+            max_solutions_per_suggestion=4,
+        )
+    )
+
+    assert len(response.results) <= 3

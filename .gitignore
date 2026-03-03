@@ -10,6 +10,7 @@ wheels/
 .ruff_cache/
 *.egg-info/
 out/
+res.json
 
 # Virtual environments
 .venv

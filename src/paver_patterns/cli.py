@@ -8,12 +8,24 @@ from paver_patterns.application.generate_patterns import (
     generate_modular_patterns,
 )
 from paver_patterns.application.inspect_product import inspect_product
+
+from paver_patterns.application.search_patterns import (
+    search_coursed_patterns,
+    search_modular_patterns,
+)
+from paver_patterns.application.suggest_dimensions import (
+    suggest_coursed_dimensions,
+    suggest_modular_dimensions,
+)
 from paver_patterns.application.types import (
+    SearchCoursedPatternsOptions,
+    SearchModularPatternsOptions,
     SolveCoursedOptions,
     SolveCoursedRowOptions,
     SolveModularOptions,
+    SuggestCoursedDimensionsOptions,
+    SuggestModularDimensionsOptions,
 )
-
 app = typer.Typer(no_args_is_help=True)
 
 
@@ -111,3 +123,115 @@ def solve_coursed_command(
         )
     )
     print(result.model_dump_json(indent=2))
+
+
+@app.command("suggest-modular-dimensions")
+def suggest_modular_dimensions_command(
+    path: str,
+    max_suggestions: int = typer.Option(12, "--max-suggestions", min=1),
+    require_all_stones: bool = typer.Option(
+        True, "--require-all-stones/--no-require-all-stones"
+    ),
+    min_width_u: int | None = typer.Option(None, "--min-width-u", min=1),
+    min_height_u: int | None = typer.Option(None, "--min-height-u", min=1),
+) -> None:
+    result = suggest_modular_dimensions(
+        SuggestModularDimensionsOptions(
+            product_path=path,
+            max_suggestions=max_suggestions,
+            require_all_stones=require_all_stones,
+            min_width_u=min_width_u,
+            min_height_u=min_height_u,
+        )
+    )
+    print(result.model_dump_json(indent=2))
+
+
+@app.command("suggest-coursed-dimensions")
+def suggest_coursed_dimensions_command(
+    path: str,
+    max_suggestions: int = typer.Option(12, "--max-suggestions", min=1),
+    require_all_stones: bool = typer.Option(
+        True, "--require-all-stones/--no-require-all-stones"
+    ),
+    min_row_count: int = typer.Option(1, "--min-row-count", min=1),
+    max_row_count: int | None = typer.Option(None, "--max-row-count", min=1),
+) -> None:
+    result = suggest_coursed_dimensions(
+        SuggestCoursedDimensionsOptions(
+            product_path=path,
+            max_suggestions=max_suggestions,
+            require_all_stones=require_all_stones,
+            min_row_count=min_row_count,
+            max_row_count=max_row_count,
+        )
+    )
+    print(result.model_dump_json(indent=2))
+
+
+@app.command("search-modular")
+def search_modular_command(
+    path: str,
+    max_suggestions: int = typer.Option(12, "--max-suggestions", min=1),
+    max_results: int = typer.Option(6, "--max-results", min=1),
+    require_all_stones: bool = typer.Option(
+        True, "--require-all-stones/--no-require-all-stones"
+    ),
+    min_width_u: int | None = typer.Option(None, "--min-width-u", min=1),
+    min_height_u: int | None = typer.Option(None, "--min-height-u", min=1),
+    max_solutions_per_suggestion: int = typer.Option(
+        4, "--max-solutions-per-suggestion", min=1
+    ),
+    svg_out_dir: str | None = typer.Option(None, "--svg-out-dir"),
+    tiles_x: int = typer.Option(3, "--tiles-x", min=1),
+    tiles_y: int = typer.Option(3, "--tiles-y", min=1),
+    scale: int = typer.Option(60, "--scale", min=10),
+    outline_stroke: int = typer.Option(5, "--outline-stroke", min=1),
+) -> None:
+    result = search_modular_patterns(
+        SearchModularPatternsOptions(
+            product_path=path,
+            max_suggestions=max_suggestions,
+            max_results=max_results,
+            require_all_stones=require_all_stones,
+            min_width_u=min_width_u,
+            min_height_u=min_height_u,
+            max_solutions_per_suggestion=max_solutions_per_suggestion,
+            svg_out_dir=svg_out_dir,
+            tiles_x=tiles_x,
+            tiles_y=tiles_y,
+            scale=scale,
+            outline_stroke=outline_stroke,
+        )
+    )
+    print(result.model_dump_json(indent=2))
+
+
+@app.command("search-coursed")
+def search_coursed_command(
+    path: str,
+    max_suggestions: int = typer.Option(12, "--max-suggestions", min=1),
+    max_results: int = typer.Option(6, "--max-results", min=1),
+    require_all_stones: bool = typer.Option(
+        True, "--require-all-stones/--no-require-all-stones"
+    ),
+    min_row_count: int = typer.Option(1, "--min-row-count", min=1),
+    max_row_count: int | None = typer.Option(None, "--max-row-count", min=1),
+    max_row_solutions: int = typer.Option(24, "--max-row-solutions", min=1),
+) -> None:
+    result = search_coursed_patterns(
+        SearchCoursedPatternsOptions(
+            product_path=path,
+            max_suggestions=max_suggestions,
+            max_results=max_results,
+            require_all_stones=require_all_stones,
+            min_row_count=min_row_count,
+            max_row_count=max_row_count,
+            max_row_solutions=max_row_solutions,
+        )
+    )
+    print(result.model_dump_json(indent=2))
+
+
+if __name__ == "__main__":
+    app()

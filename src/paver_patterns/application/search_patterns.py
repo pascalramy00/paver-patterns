@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from paver_patterns.application.suggest_dimensions import (
     suggest_coursed_dimensions,
     suggest_modular_dimensions,
@@ -21,12 +23,13 @@ from paver_patterns.engines.coursed.solver import (
 )
 from paver_patterns.engines.modular.solver import (
     ModularSolveResult,
-    solve_modular_rectangle,
+    solve_modular_rectangles,
 )
 from paver_patterns.scoring.pattern_score import (
     score_coursed_supertile,
     score_modular_solution,
 )
+from paver_patterns.render.svg import write_modular_svg
 
 # TODO Improvements
 # allow multiple solutions per suggested dimension
@@ -188,6 +191,40 @@ def _select_diverse_coursed_hits(
     return selected, penalty_count
 
 
+def _safe_score_text(score: float) -> str:
+    return f"{score:.3f}".replace(".", "-")
+
+
+def _write_modular_search_svgs(
+    hits: list[ModularSearchHit],
+    *,
+    svg_out_dir: str,
+    tiles_x: int,
+    tiles_y: int,
+    scale: int,
+    outline_stroke: int,
+) -> None:
+    out_dir = Path(svg_out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    for index, hit in enumerate(hits, start=1):
+        filename = (
+            f"{index:02d}"
+            f"_{hit.result.board_width_u}x{hit.result.board_height_u}"
+            f"_score-{_safe_score_text(hit.score.composite_score)}.svg"
+        )
+        out_path = out_dir / filename
+        written = write_modular_svg(
+            hit.result,
+            out_path,
+            scale=scale,
+            tiles_x=tiles_x,
+            tiles_y=tiles_y,
+            outline_stroke=outline_stroke,
+        )
+        hit.svg_out = str(written)
+
+
 def search_modular_patterns(
     options: SearchModularPatternsOptions,
 ) -> SearchModularPatternsResponse:
@@ -207,23 +244,25 @@ def search_modular_patterns(
 
     for suggestion in suggested.suggestions:
         try:
-            result = solve_modular_rectangle(
+            batch = solve_modular_rectangles(
                 product=product,
                 width_u=suggestion.width_u,
                 height_u=suggestion.height_u,
                 require_all_stones=options.require_all_stones,
+                max_solutions=options.max_solutions_per_suggestion,
             )
         except ValueError:
             continue
 
-        score = score_modular_solution(product, result)
-        raw_hits.append(
-            ModularSearchHit(
-                suggestion=suggestion,
-                result=result,
-                score=score,
+        for result in batch.solutions:
+            score = score_modular_solution(product, result)
+            raw_hits.append(
+                ModularSearchHit(
+                    suggestion=suggestion,
+                    result=result,
+                    score=score,
+                )
             )
-        )
 
     raw_hits.sort(
         key=lambda item: (
@@ -250,14 +289,27 @@ def search_modular_patterns(
         options.max_results,
     )
 
+    if options.svg_out_dir is not None:
+        _write_modular_search_svgs(
+            diverse_hits,
+            svg_out_dir=options.svg_out_dir,
+            tiles_x=options.tiles_x,
+            tiles_y=options.tiles_y,
+            scale=options.scale,
+            outline_stroke=options.outline_stroke,
+        )
+
     notes = list(suggested.notes)
     notes.append(
-        "results are ranked across successfully solved suggested dimensions")
+        "results are ranked across successfully solved suggested dimensions and multiple solution candidates")
     if duplicate_count > 0:
         notes.append(f"{duplicate_count} duplicate modular result(s) removed")
     if diversity_penalty_count > 0:
         notes.append(
             "diversity-aware selection applied to avoid overly similar modular results")
+    if options.svg_out_dir is not None:
+        notes.append(
+            "svg previews were exported for returned modular search results")
 
     return SearchModularPatternsResponse(
         slug=suggested.slug,

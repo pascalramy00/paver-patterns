@@ -145,6 +145,12 @@ class SearchModularPatternsOptions(BaseModel):
     require_all_stones: bool = True
     min_width_u: int | None = Field(default=None, ge=1)
     min_height_u: int | None = Field(default=None, ge=1)
+    max_solutions_per_suggestion: int = Field(default=4, ge=1)
+    svg_out_dir: str | None = None
+    tiles_x: int = Field(default=3, ge=1)
+    tiles_y: int = Field(default=3, ge=1)
+    scale: int = Field(default=60, ge=10)
+    outline_stroke: int = Field(default=5, ge=1)
 
 
 class SearchCoursedPatternsOptions(BaseModel):
@@ -161,6 +167,7 @@ class ModularSearchHit(BaseModel):
     suggestion: ModularDimensionSuggestion
     result: ModularSolveResult
     score: PatternScore
+    svg_out: str | None = None
 
 
 class CoursedSearchHit(BaseModel):
