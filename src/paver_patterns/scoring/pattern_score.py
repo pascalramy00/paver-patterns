@@ -60,6 +60,12 @@ def _signature_diversity_score(signatures: list[tuple]) -> float:
     return _clamp_score(100.0 * (len(set(signatures)) / len(signatures)))
 
 
+def _repeat_penalty_ratio(signatures: list[tuple]) -> float:
+    if len(signatures) <= 1:
+        return 0.0
+    return (len(signatures) - len(set(signatures))) / len(signatures)
+
+
 def _modular_structure_score(
     grid: list[list[int]],
     width: int,
@@ -118,19 +124,19 @@ def _modular_composite_score(
 ) -> float:
     if pallet_score is None:
         return _clamp_score(
-            0.18 * size_score
-            + 0.12 * diversity_score
-            + 0.30 * seam_score
-            + 0.22 * balance_score
-            + 0.18 * structure_score
+            0.14 * size_score
+            + 0.08 * diversity_score
+            + 0.32 * seam_score
+            + 0.18 * balance_score
+            + 0.28 * structure_score
         )
 
     return _clamp_score(
-        0.15 * size_score
-        + 0.10 * diversity_score
-        + 0.24 * seam_score
-        + 0.18 * balance_score
-        + 0.13 * structure_score
+        0.12 * size_score
+        + 0.08 * diversity_score
+        + 0.26 * seam_score
+        + 0.14 * balance_score
+        + 0.20 * structure_score
         + 0.20 * pallet_score
     )
 
@@ -251,6 +257,19 @@ def score_modular_solution(
             horizontal_full_cuts += 1
         max_horizontal_run = max(max_horizontal_run, _max_run(flags))
 
+    row_seam_signatures = [
+        tuple(grid[y][x] != grid[y][x + 1] for x in range(width - 1))
+        for y in range(height)
+    ] if width > 1 else []
+
+    column_seam_signatures = [
+        tuple(grid[y][x] != grid[y + 1][x] for y in range(height - 1))
+        for x in range(width)
+    ] if height > 1 else []
+
+    repeated_row_seam_ratio = _repeat_penalty_ratio(row_seam_signatures)
+    repeated_column_seam_ratio = _repeat_penalty_ratio(column_seam_signatures)
+
     cut_count = max(1, (width - 1) + (height - 1))
     full_cut_ratio = (vertical_full_cuts + horizontal_full_cuts) / cut_count
     vertical_run_ratio = max_vertical_run / max(1, height)
@@ -260,9 +279,11 @@ def score_modular_solution(
         100.0
         * (
             1.0
-            - 0.60 * full_cut_ratio
-            - 0.20 * vertical_run_ratio
-            - 0.20 * horizontal_run_ratio
+            - 0.50 * full_cut_ratio
+            - 0.18 * vertical_run_ratio
+            - 0.18 * horizontal_run_ratio
+            - 0.07 * repeated_row_seam_ratio
+            - 0.07 * repeated_column_seam_ratio
         )
     )
 
@@ -281,6 +302,10 @@ def score_modular_solution(
         notes.append("stone usage is well balanced")
     if structure_score < 60.0:
         notes.append("layout shows repetitive row or column seam structure")
+    if repeated_row_seam_ratio >= 0.4:
+        notes.append("row seam pattern repeats heavily")
+    if repeated_column_seam_ratio >= 0.4:
+        notes.append("column seam pattern repeats heavily")
 
     pallet_score, pallet_metrics, pallet_notes = evaluate_pallet_alignment(
         product,
@@ -313,6 +338,8 @@ def score_modular_solution(
             "max_horizontal_run": max_horizontal_run,
             "row_pattern_score": row_pattern_score,
             "column_pattern_score": column_pattern_score,
+            "repeated_row_seam_ratio": round(repeated_row_seam_ratio, 6),
+            "repeated_column_seam_ratio": round(repeated_column_seam_ratio, 6),
             **pallet_metrics,
         },
         notes=notes,
