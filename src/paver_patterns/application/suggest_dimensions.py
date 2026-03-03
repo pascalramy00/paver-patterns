@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from math import gcd
 
 from paver_patterns.application.types import (
     CoursedDimensionSuggestion,
@@ -42,6 +43,60 @@ def _modular_fit_count(width_u: int, height_u: int, stone_variants: list[list[tu
     return count
 
 
+def _gcd_from_values(values: list[int]) -> int:
+    current = 0
+    for value in values:
+        current = gcd(current, value)
+    return current
+
+
+def _mixed_pallet_inventory_fit_score(
+    stone_keys: list[str],
+    stone_areas: dict[str, int],
+    inventory_units: dict[str, int],
+    board_area_u2: int,
+) -> tuple[float | None, list[str]]:
+    relevant_units = [
+        inventory_units[key]
+        for key in stone_keys
+        if key in inventory_units and inventory_units[key] > 0
+    ]
+    if len(relevant_units) != len(stone_keys):
+        return None, []
+
+    ratio_gcd = _gcd_from_values(relevant_units)
+    if ratio_gcd <= 0:
+        return None, []
+
+    normalized_counts = {
+        key: inventory_units[key] // ratio_gcd
+        for key in stone_keys
+    }
+
+    recipe_area_block = sum(
+        normalized_counts[key] * stone_areas[key]
+        for key in stone_keys
+    )
+    if recipe_area_block <= 0:
+        return None, []
+
+    remainder = board_area_u2 % recipe_area_block
+    distance_to_multiple = min(remainder, recipe_area_block - remainder)
+    closeness = 1.0 - (distance_to_multiple / recipe_area_block)
+
+    score = _clamp_score(100.0 * closeness)
+
+    notes: list[str] = []
+    if remainder == 0:
+        notes.append(
+            "board area matches an exact mixed-pallet recipe area block")
+    elif distance_to_multiple <= max(1, recipe_area_block // 6):
+        notes.append(
+            "board area is close to a mixed-pallet recipe area multiple")
+
+    return score, notes
+
+
 def suggest_modular_dimensions(
     options: SuggestModularDimensionsOptions,
 ) -> SuggestModularDimensionsResponse:
@@ -52,10 +107,20 @@ def suggest_modular_dimensions(
         [(variant.width_u, variant.height_u) for variant in stone.variants]
         for stone in analysis.stones
     ]
-    stone_areas = [
-        stone.width_u * stone.height_u
+    stone_area_by_key = {
+        stone.key: stone.width_u * stone.height_u
         for stone in analysis.stones
-    ]
+    }
+    stone_areas = list(stone_area_by_key.values())
+    stone_keys = [stone.key for stone in analysis.stones]
+
+    inventory_units_by_key: dict[str, int] | None = None
+    if product.inventory is not None and product.inventory.mixed_pallet is not None:
+        inventory_units_by_key = {
+            item.stone_key: item.units
+            for item in product.inventory.mixed_pallet.items
+        }
+
     area_gcd = gcd_many(stone_areas)
     min_required_area = sum(
         stone_areas) if options.require_all_stones else min(stone_areas)
@@ -93,11 +158,29 @@ def suggest_modular_dimensions(
                 100.0 * (edge_fit_hits / max(1, len(analysis.stones)))
             )
 
-            score = _clamp_score(
-                0.45 * aspect
-                + 0.40 * size
-                + 0.15 * edge_fit_score
-            )
+            inventory_fit_score: float | None = None
+            inventory_notes: list[str] = []
+            if inventory_units_by_key is not None:
+                inventory_fit_score, inventory_notes = _mixed_pallet_inventory_fit_score(
+                    stone_keys=stone_keys,
+                    stone_areas=stone_area_by_key,
+                    inventory_units=inventory_units_by_key,
+                    board_area_u2=area_u2,
+                )
+
+            if inventory_fit_score is None:
+                score = _clamp_score(
+                    0.45 * aspect
+                    + 0.40 * size
+                    + 0.15 * edge_fit_score
+                )
+            else:
+                score = _clamp_score(
+                    0.30 * aspect
+                    + 0.25 * size
+                    + 0.15 * edge_fit_score
+                    + 0.30 * inventory_fit_score
+                )
 
             notes: list[str] = []
             if area_u2 == min_required_area:
@@ -106,6 +189,7 @@ def suggest_modular_dimensions(
                 notes.append("square repeat")
             if edge_fit_hits == len(analysis.stones):
                 notes.append("every stone has at least one edge-friendly fit")
+            notes.extend(inventory_notes)
 
             candidates.append(
                 ModularDimensionSuggestion(
