@@ -12,6 +12,7 @@ from paver_patterns.engines.modular.solver import (
     ModularSolveResult,
 )
 from paver_patterns.scoring.pattern_score import PatternScore
+from paver_patterns.engines.modular.solver_wrapped import WrappedModularSolveResult
 
 
 class InspectProductResult(BaseModel):
@@ -193,4 +194,55 @@ class SearchCoursedPatternsResponse(BaseModel):
     suggestions_considered: int
     solved_count: int
     results: list[CoursedSearchHit]
+    notes: list[str] = Field(default_factory=list)
+
+
+class SolveModularWrappedOptions(BaseModel):
+    product_path: str
+    width_u: int = Field(gt=0)
+    height_u: int = Field(gt=0)
+    require_all_stones: bool = True
+    svg_out: str | None = None
+    tiles_x: int = Field(default=3, ge=1)
+    tiles_y: int = Field(default=3, ge=1)
+    scale: int = Field(default=60, ge=10)
+    outline_stroke: int = Field(default=5, ge=1)
+    max_solutions: int = Field(default=1, ge=1)
+
+
+class ModularWrappedSolveResponse(BaseModel):
+    result: WrappedModularSolveResult
+    score: PatternScore
+    svg_out: str | None = None
+
+
+class SearchWrappedModularPatternsOptions(BaseModel):
+    product_path: str
+    max_suggestions: int = Field(default=12, ge=1)
+    max_results: int = Field(default=6, ge=1)
+    require_all_stones: bool = True
+    min_width_u: int | None = Field(default=None, ge=1)
+    min_height_u: int | None = Field(default=None, ge=1)
+    max_solutions_per_suggestion: int = Field(default=4, ge=1)
+    svg_out_dir: str | None = None
+    tiles_x: int = Field(default=3, ge=1)
+    tiles_y: int = Field(default=3, ge=1)
+    scale: int = Field(default=60, ge=10)
+    outline_stroke: int = Field(default=5, ge=1)
+
+
+class WrappedModularSearchHit(BaseModel):
+    suggestion: ModularDimensionSuggestion
+    result: WrappedModularSolveResult
+    score: PatternScore
+    svg_out: str | None = None
+
+
+class SearchWrappedModularPatternsResponse(BaseModel):
+    slug: str
+    name: str
+    module_mm: int
+    suggestions_considered: int
+    solved_count: int
+    results: list[WrappedModularSearchHit]
     notes: list[str] = Field(default_factory=list)

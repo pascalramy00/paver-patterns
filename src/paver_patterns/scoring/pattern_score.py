@@ -10,6 +10,7 @@ from paver_patterns.scoring.pallet_alignment import evaluate_pallet_alignment
 from paver_patterns.domain.models import ProductSet
 from paver_patterns.engines.coursed.solver import CoursedSupertileSolution
 from paver_patterns.engines.modular.solver import ModularSolveResult
+from paver_patterns.engines.modular.solver_wrapped import WrappedModularSolveResult
 
 
 class PatternScore(BaseModel):
@@ -197,6 +198,99 @@ def _modular_owner_grid(solution: ModularSolveResult) -> list[list[int]]:
     return grid
 
 
+def _wrapped_modular_owner_grid(
+    solution: WrappedModularSolveResult,
+) -> list[list[int]]:
+    grid = [[-1 for _ in range(solution.board_width_u)]
+            for _ in range(solution.board_height_u)]
+
+    for pidx, placement in enumerate(solution.placements):
+        for dy in range(placement.height_u):
+            for dx in range(placement.width_u):
+                x = (placement.x_u + dx) % solution.board_width_u
+                y = (placement.y_u + dy) % solution.board_height_u
+                if grid[y][x] != -1:
+                    raise ValueError(
+                        "overlapping wrapped modular placement in solution")
+                grid[y][x] = pidx
+
+    return grid
+
+
+def _wrapped_modular_seam_metrics(
+    grid: list[list[int]],
+    width: int,
+    height: int,
+) -> tuple[int, int, int, int]:
+    vertical_full_cuts = 0
+    horizontal_full_cuts = 0
+    max_vertical_run = 0
+    max_horizontal_run = 0
+
+    for cut in range(width):
+        flags = [grid[y][(cut - 1) % width] != grid[y][cut]
+                 for y in range(height)]
+        if flags and all(flags):
+            vertical_full_cuts += 1
+        max_vertical_run = max(max_vertical_run, _max_run(flags))
+
+    for cut in range(height):
+        flags = [grid[(cut - 1) % height][x] != grid[cut][x]
+                 for x in range(width)]
+        if flags and all(flags):
+            horizontal_full_cuts += 1
+        max_horizontal_run = max(max_horizontal_run, _max_run(flags))
+
+    return (
+        vertical_full_cuts,
+        horizontal_full_cuts,
+        max_vertical_run,
+        max_horizontal_run,
+    )
+
+
+def _wrapped_modular_structure_score(
+    grid: list[list[int]],
+    width: int,
+    height: int,
+) -> tuple[float, float, float, float, float]:
+    row_signatures = [
+        tuple(grid[y][x] != grid[y][(x + 1) % width] for x in range(width))
+        for y in range(height)
+    ]
+    column_signatures = [
+        tuple(grid[y][x] != grid[(y + 1) % height][x] for y in range(height))
+        for x in range(width)
+    ]
+
+    row_score = _signature_diversity_score(row_signatures)
+    column_score = _signature_diversity_score(column_signatures)
+    structure_score = _clamp_score(0.5 * row_score + 0.5 * column_score)
+
+    repeated_row_seam_ratio = 0.0
+    if row_signatures:
+        repeated_row_seam_ratio = round(
+            (len(row_signatures) - len(set(row_signatures))) / len(row_signatures),
+            6,
+        )
+
+    repeated_column_seam_ratio = 0.0
+    if column_signatures:
+        repeated_column_seam_ratio = round(
+            (len(column_signatures) - len(set(column_signatures))) /
+            len(column_signatures),
+            6,
+        )
+
+    return (
+        structure_score,
+        row_score,
+        column_score,
+        repeated_row_seam_ratio,
+        repeated_column_seam_ratio,
+    )
+
+
 def _max_run(flags: list[bool]) -> int:
     best = 0
     current = 0
@@ -340,6 +434,128 @@ def score_modular_solution(
             "column_pattern_score": column_pattern_score,
             "repeated_row_seam_ratio": round(repeated_row_seam_ratio, 6),
             "repeated_column_seam_ratio": round(repeated_column_seam_ratio, 6),
+            **pallet_metrics,
+        },
+        notes=notes,
+    )
+
+
+def score_wrapped_modular_solution(
+    product: ProductSet,
+    solution: WrappedModularSolveResult,
+) -> PatternScore:
+    analysis = analyze_modular_product(product)
+    preferred_area_mm2 = (
+        analysis.preferred_repeat_max_width_u
+        * analysis.preferred_repeat_max_height_u
+        * (analysis.module_mm ** 2)
+    )
+    actual_area_mm2 = solution.board_width_mm * solution.board_height_mm
+
+    size_score = _size_score(actual_area_mm2, preferred_area_mm2)
+    diversity_score = _diversity_score(
+        used_stone_count=len(solution.usage_counts),
+        total_stone_count=len(analysis.stones),
+    )
+
+    all_usage_counts = {
+        stone.key: solution.usage_counts.get(stone.key, 0)
+        for stone in analysis.stones
+    }
+    balance_score = _usage_balance_score(
+        usage_counts=all_usage_counts,
+        total_stone_count=len(analysis.stones),
+    )
+
+    grid = _wrapped_modular_owner_grid(solution)
+    width = solution.board_width_u
+    height = solution.board_height_u
+
+    (
+        vertical_full_cuts,
+        horizontal_full_cuts,
+        max_vertical_run,
+        max_horizontal_run,
+    ) = _wrapped_modular_seam_metrics(
+        grid=grid,
+        width=width,
+        height=height,
+    )
+
+    cut_count = max(1, width + height)
+    full_cut_ratio = (vertical_full_cuts + horizontal_full_cuts) / cut_count
+    vertical_run_ratio = max_vertical_run / max(1, height)
+    horizontal_run_ratio = max_horizontal_run / max(1, width)
+
+    seam_score = _clamp_score(
+        100.0
+        * (
+            1.0
+            - 0.60 * full_cut_ratio
+            - 0.20 * vertical_run_ratio
+            - 0.20 * horizontal_run_ratio
+        )
+    )
+
+    (
+        structure_score,
+        row_pattern_score,
+        column_pattern_score,
+        repeated_row_seam_ratio,
+        repeated_column_seam_ratio,
+    ) = _wrapped_modular_structure_score(
+        grid=grid,
+        width=width,
+        height=height,
+    )
+
+    notes: list[str] = []
+    if vertical_full_cuts or horizontal_full_cuts:
+        notes.append("contains full cyclic seam cuts")
+    if len(solution.usage_counts) == len(analysis.stones):
+        notes.append("uses all available stone types")
+    if balance_score >= 85.0:
+        notes.append("stone usage is well balanced")
+    if structure_score < 60.0:
+        notes.append("layout shows repetitive cyclic seam structure")
+    if repeated_row_seam_ratio >= 0.5:
+        notes.append("row seam pattern repeats heavily")
+    if repeated_column_seam_ratio >= 0.5:
+        notes.append("column seam pattern repeats heavily")
+
+    pallet_score, pallet_metrics, pallet_notes = evaluate_pallet_alignment(
+        product,
+        solution.usage_counts,
+    )
+    notes.extend(pallet_notes)
+
+    return PatternScore(
+        kind="modular",
+        composite_score=_modular_composite_score(
+            size_score=size_score,
+            diversity_score=diversity_score,
+            seam_score=seam_score,
+            balance_score=balance_score,
+            structure_score=structure_score,
+            pallet_score=pallet_score,
+        ),
+        size_score=size_score,
+        diversity_score=diversity_score,
+        seam_score=seam_score,
+        balance_score=balance_score,
+        structure_score=structure_score,
+        pallet_score=pallet_score,
+        metrics={
+            "actual_area_mm2": actual_area_mm2,
+            "preferred_area_mm2": preferred_area_mm2,
+            "vertical_full_cuts": vertical_full_cuts,
+            "horizontal_full_cuts": horizontal_full_cuts,
+            "max_vertical_run": max_vertical_run,
+            "max_horizontal_run": max_horizontal_run,
+            "row_pattern_score": row_pattern_score,
+            "column_pattern_score": column_pattern_score,
+            "repeated_row_seam_ratio": repeated_row_seam_ratio,
+            "repeated_column_seam_ratio": repeated_column_seam_ratio,
             **pallet_metrics,
         },
         notes=notes,
