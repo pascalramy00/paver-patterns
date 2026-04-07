@@ -467,6 +467,17 @@ def score_wrapped_modular_solution(
         total_stone_count=len(analysis.stones),
     )
 
+    wrapped_placements_count = sum(
+        1
+        for placement in solution.placements
+        if placement.wraps_x or placement.wraps_y
+    )
+    wrapped_placement_ratio = (
+        wrapped_placements_count / len(solution.placements)
+        if solution.placements
+        else 0.0
+    )
+
     grid = _wrapped_modular_owner_grid(solution)
     width = solution.board_width_u
     height = solution.board_height_u
@@ -487,16 +498,6 @@ def score_wrapped_modular_solution(
     vertical_run_ratio = max_vertical_run / max(1, height)
     horizontal_run_ratio = max_horizontal_run / max(1, width)
 
-    seam_score = _clamp_score(
-        100.0
-        * (
-            1.0
-            - 0.60 * full_cut_ratio
-            - 0.20 * vertical_run_ratio
-            - 0.20 * horizontal_run_ratio
-        )
-    )
-
     (
         structure_score,
         row_pattern_score,
@@ -509,6 +510,23 @@ def score_wrapped_modular_solution(
         height=height,
     )
 
+    seam_score = _clamp_score(
+        100.0
+        * (
+            1.0
+            - 0.52 * full_cut_ratio
+            - 0.16 * vertical_run_ratio
+            - 0.16 * horizontal_run_ratio
+            - 0.08 * repeated_row_seam_ratio
+            - 0.08 * repeated_column_seam_ratio
+        )
+    )
+
+    wrapped_behavior_score = _clamp_score(100.0 * wrapped_placement_ratio)
+    effective_structure_score = _clamp_score(
+        0.80 * structure_score + 0.20 * wrapped_behavior_score
+    )
+
     notes: list[str] = []
     if vertical_full_cuts or horizontal_full_cuts:
         notes.append("contains full cyclic seam cuts")
@@ -516,12 +534,16 @@ def score_wrapped_modular_solution(
         notes.append("uses all available stone types")
     if balance_score >= 85.0:
         notes.append("stone usage is well balanced")
-    if structure_score < 60.0:
+    if effective_structure_score < 60.0:
         notes.append("layout shows repetitive cyclic seam structure")
     if repeated_row_seam_ratio >= 0.5:
         notes.append("row seam pattern repeats heavily")
     if repeated_column_seam_ratio >= 0.5:
         notes.append("column seam pattern repeats heavily")
+    if wrapped_placement_ratio >= 0.4:
+        notes.append("uses wrap crossings meaningfully")
+    elif wrapped_placements_count == 0:
+        notes.append("solution does not actually cross the torus boundary")
 
     pallet_score, pallet_metrics, pallet_notes = evaluate_pallet_alignment(
         product,
@@ -530,20 +552,20 @@ def score_wrapped_modular_solution(
     notes.extend(pallet_notes)
 
     return PatternScore(
-        kind="modular",
+        kind="modular_wrapped",
         composite_score=_modular_composite_score(
             size_score=size_score,
             diversity_score=diversity_score,
             seam_score=seam_score,
             balance_score=balance_score,
-            structure_score=structure_score,
+            structure_score=effective_structure_score,
             pallet_score=pallet_score,
         ),
         size_score=size_score,
         diversity_score=diversity_score,
         seam_score=seam_score,
         balance_score=balance_score,
-        structure_score=structure_score,
+        structure_score=effective_structure_score,
         pallet_score=pallet_score,
         metrics={
             "actual_area_mm2": actual_area_mm2,
@@ -554,8 +576,10 @@ def score_wrapped_modular_solution(
             "max_horizontal_run": max_horizontal_run,
             "row_pattern_score": row_pattern_score,
             "column_pattern_score": column_pattern_score,
-            "repeated_row_seam_ratio": repeated_row_seam_ratio,
-            "repeated_column_seam_ratio": repeated_column_seam_ratio,
+            "repeated_row_seam_ratio": round(repeated_row_seam_ratio, 6),
+            "repeated_column_seam_ratio": round(repeated_column_seam_ratio, 6),
+            "wrapped_placements_count": wrapped_placements_count,
+            "wrapped_placement_ratio": round(wrapped_placement_ratio, 6),
             **pallet_metrics,
         },
         notes=notes,

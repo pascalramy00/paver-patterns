@@ -357,3 +357,151 @@ def suggest_coursed_dimensions(
             "suggestions are heuristic only and do not guarantee a high-quality multi-row supertile",
         ],
     )
+
+
+def suggest_wrapped_modular_dimensions(
+    options: SuggestModularDimensionsOptions,
+) -> SuggestModularDimensionsResponse:
+    product = load_product_set(options.product_path)
+    analysis = analyze_modular_product(product)
+
+    stone_variants = [
+        [(variant.width_u, variant.height_u) for variant in stone.variants]
+        for stone in analysis.stones
+    ]
+    stone_area_by_key = {
+        stone.key: stone.width_u * stone.height_u
+        for stone in analysis.stones
+    }
+    stone_areas = list(stone_area_by_key.values())
+    stone_keys = [stone.key for stone in analysis.stones]
+
+    inventory_units_by_key: dict[str, int] | None = None
+    if product.inventory is not None and product.inventory.mixed_pallet is not None:
+        inventory_units_by_key = {
+            item.stone_key: item.units
+            for item in product.inventory.mixed_pallet.items
+        }
+
+    area_gcd = gcd_many(stone_areas)
+    min_required_area = (
+        sum(stone_areas) if options.require_all_stones else min(stone_areas)
+    )
+    max_area = (
+        analysis.preferred_repeat_max_width_u
+        * analysis.preferred_repeat_max_height_u
+    )
+
+    start_width = options.min_width_u or 1
+    start_height = options.min_height_u or 1
+
+    candidates: list[ModularDimensionSuggestion] = []
+
+    for width_u in range(start_width, analysis.preferred_repeat_max_width_u + 1):
+        for height_u in range(start_height, analysis.preferred_repeat_max_height_u + 1):
+            area_u2 = width_u * height_u
+
+            if area_u2 < min_required_area:
+                continue
+
+            if area_u2 % area_gcd != 0:
+                continue
+
+            fit_count = _modular_fit_count(width_u, height_u, stone_variants)
+            if fit_count < len(analysis.stones):
+                continue
+
+            aspect = _aspect_score(width_u, height_u)
+            size = _size_score(area_u2, min_required_area, max_area)
+
+            min_side = min(width_u, height_u)
+            torus_balance_score = _clamp_score(
+                100.0 * min(1.0, min_side / 3.0)
+            )
+
+            wrap_ok_hits = 0
+            wrap_interior_hits = 0
+
+            for variants in stone_variants:
+                if any(vw <= width_u and vh <= height_u for vw, vh in variants):
+                    wrap_ok_hits += 1
+                if any(vw < width_u and vh < height_u for vw, vh in variants):
+                    wrap_interior_hits += 1
+
+            if wrap_ok_hits < len(analysis.stones):
+                continue
+
+            wrap_friendly_score = _clamp_score(
+                100.0 * (wrap_interior_hits / max(1, len(analysis.stones)))
+            )
+
+            inventory_fit_score: float | None = None
+            inventory_notes: list[str] = []
+            if inventory_units_by_key is not None:
+                inventory_fit_score, inventory_notes = _mixed_pallet_inventory_fit_score(
+                    stone_keys=stone_keys,
+                    stone_areas=stone_area_by_key,
+                    inventory_units=inventory_units_by_key,
+                    board_area_u2=area_u2,
+                )
+
+            if inventory_fit_score is None:
+                score = _clamp_score(
+                    0.24 * aspect
+                    + 0.20 * size
+                    + 0.28 * torus_balance_score
+                    + 0.28 * wrap_friendly_score
+                )
+            else:
+                score = _clamp_score(
+                    0.22 * aspect
+                    + 0.18 * size
+                    + 0.28 * torus_balance_score
+                    + 0.22 * wrap_friendly_score
+                    + 0.10 * inventory_fit_score
+                )
+
+            notes: list[str] = []
+            if area_u2 == min_required_area:
+                notes.append("minimum area to fit all stones once")
+            if width_u == height_u:
+                notes.append("square repeat")
+            if min_side >= 3:
+                notes.append("good torus proportions for wrapped search")
+            if wrap_interior_hits == len(analysis.stones):
+                notes.append(
+                    "every stone has at least one interior-friendly fit")
+            notes.extend(inventory_notes)
+
+            candidates.append(
+                ModularDimensionSuggestion(
+                    width_u=width_u,
+                    height_u=height_u,
+                    board_width_mm=width_u * analysis.module_mm,
+                    board_height_mm=height_u * analysis.module_mm,
+                    area_u2=area_u2,
+                    score=score,
+                    notes=notes,
+                )
+            )
+
+    candidates.sort(
+        key=lambda item: (
+            -item.score,
+            item.area_u2,
+            abs(item.width_u - item.height_u),
+            item.width_u,
+            item.height_u,
+        )
+    )
+
+    return SuggestModularDimensionsResponse(
+        slug=analysis.slug,
+        name=analysis.name,
+        module_mm=analysis.module_mm,
+        suggestions=candidates[: options.max_suggestions],
+        notes=[
+            *analysis.notes,
+            "wrapped suggestions are heuristic only and prefer torus-friendly repeat units",
+        ],
+    )

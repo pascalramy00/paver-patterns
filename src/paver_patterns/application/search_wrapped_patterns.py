@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from paver_patterns.application.suggest_dimensions import suggest_modular_dimensions
+from paver_patterns.application.suggest_dimensions import (
+    suggest_wrapped_modular_dimensions,
+)
 from paver_patterns.application.types import (
     SearchWrappedModularPatternsOptions,
     SearchWrappedModularPatternsResponse,
@@ -18,22 +20,36 @@ from paver_patterns.render.svg import write_modular_wrapped_svg
 from paver_patterns.scoring.pattern_score import score_wrapped_modular_solution
 
 
-def _wrapped_result_signature(result: WrappedModularSolveResult) -> tuple:
+def _shifted_wrapped_signature(
+    result: WrappedModularSolveResult,
+    shift_x: int,
+    shift_y: int,
+) -> tuple:
     return tuple(
         sorted(
             (
                 placement.stone_key,
-                placement.x_u,
-                placement.y_u,
+                (placement.x_u - shift_x) % result.board_width_u,
+                (placement.y_u - shift_y) % result.board_height_u,
                 placement.width_u,
                 placement.height_u,
                 placement.rotated,
-                placement.wraps_x,
-                placement.wraps_y,
             )
             for placement in result.placements
         )
     )
+
+
+def _wrapped_result_signature(result: WrappedModularSolveResult) -> tuple:
+    best: tuple | None = None
+
+    for shift_y in range(result.board_height_u):
+        for shift_x in range(result.board_width_u):
+            candidate = _shifted_wrapped_signature(result, shift_x, shift_y)
+            if best is None or candidate < best:
+                best = candidate
+
+    return best if best is not None else ()
 
 
 def _wrapped_similarity(
@@ -140,7 +156,7 @@ def search_wrapped_modular_patterns(
 ) -> SearchWrappedModularPatternsResponse:
     product = load_product_set(options.product_path)
 
-    suggested = suggest_modular_dimensions(
+    suggested = suggest_wrapped_modular_dimensions(
         SuggestModularDimensionsOptions(
             product_path=options.product_path,
             max_suggestions=options.max_suggestions,
