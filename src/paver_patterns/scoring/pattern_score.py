@@ -614,15 +614,23 @@ def score_coursed_supertile(
         total_stone_count=len(analysis.stones),
     )
 
-    total_possible_shared = sum(
+    # Adjacent joint slots (rows 1..N-1) plus cross-tile boundary (row N-1 ↔ row 0)
+    internal_possible = sum(
         len(row.internal_joint_positions_mm)
         for row in solution.rows[1:]
     )
+    cross_tile_possible = (
+        len(solution.rows[0].internal_joint_positions_mm)
+        if solution.row_count > 1
+        else 0
+    )
+    total_possible_shared = internal_possible + cross_tile_possible
+    total_actual_shared = solution.total_shared_adjacent_joints + solution.cross_tile_shared_joints
     if total_possible_shared <= 0:
         seam_score = 100.0
         shared_ratio = 0.0
     else:
-        shared_ratio = solution.total_shared_adjacent_joints / total_possible_shared
+        shared_ratio = total_actual_shared / total_possible_shared
         seam_score = _clamp_score(100.0 * (1.0 - shared_ratio))
 
     structure_score, row_signature_score, joint_signature_score = _coursed_structure_score(
@@ -644,8 +652,12 @@ def score_coursed_supertile(
         joint_signatures) - len(set(joint_signatures))
 
     notes: list[str] = []
-    if solution.total_shared_adjacent_joints == 0:
-        notes.append("no shared adjacent row joints")
+    if total_actual_shared == 0:
+        notes.append("no shared joints across any row boundary including tile repeat")
+    elif solution.total_shared_adjacent_joints == 0:
+        notes.append("no shared adjacent row joints within tile")
+    if solution.cross_tile_shared_joints > 0:
+        notes.append(f"{solution.cross_tile_shared_joints} joint(s) align at tile repeat boundary")
     if len(solution.usage_counts) == len(analysis.stones):
         notes.append("uses all available stone types")
     if balance_score >= 85.0:
@@ -681,6 +693,7 @@ def score_coursed_supertile(
             "actual_area_mm2": actual_area_mm2,
             "preferred_area_mm2": preferred_area_mm2,
             "total_shared_adjacent_joints": solution.total_shared_adjacent_joints,
+            "cross_tile_shared_joints": solution.cross_tile_shared_joints,
             "total_possible_shared_joints": total_possible_shared,
             "shared_joint_ratio": round(shared_ratio, 6),
             "row_signature_score": row_signature_score,

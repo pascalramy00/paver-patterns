@@ -62,6 +62,7 @@ class CoursedSupertileSolution(BaseModel):
     rows: list[CoursedSupertileRow]
     usage_counts: dict[str, int]
     total_shared_adjacent_joints: int
+    cross_tile_shared_joints: int = 0
     notes: list[str] = Field(default_factory=list)
 
 
@@ -346,6 +347,8 @@ def solve_coursed_supertile(
         used_row_signatures = {_row_signature(row) for row in selected}
         used_joint_signatures = {_joint_signature(row) for row in selected}
         previous_first_joint = _first_internal_joint(previous)
+        is_last_row = len(selected) == row_count - 1
+        first_row = selected[0] if is_last_row and len(selected) > 1 else None
 
         ranked = sorted(
             candidates,
@@ -353,6 +356,7 @@ def solve_coursed_supertile(
                 len(_shared_joints(previous, row)),
                 _total_shared_joints_with_selected(row, selected),
                 _identical_joint_set_count(row, selected),
+                len(_shared_joints(row, first_row)) if first_row is not None else 0,
                 _first_internal_joint(row) == previous_first_joint,
                 _row_signature(row) in used_row_signatures,
                 _joint_signature(row) in used_joint_signatures,
@@ -407,9 +411,18 @@ def solve_coursed_supertile(
             )
         )
 
+    cross_tile_shared_joints = (
+        len(_shared_joints(selected[-1], selected[0]))
+        if len(selected) > 1
+        else 0
+    )
+
     notes = list(batch.notes)
     notes.append(
         "rows selected greedily to reduce shared joints with the previous row")
+    if cross_tile_shared_joints > 0:
+        notes.append(
+            f"{cross_tile_shared_joints} joint(s) align at the tile repeat boundary (last row ↔ first row)")
 
     return CoursedSupertileSolution(
         slug=analysis.slug,
@@ -421,5 +434,6 @@ def solve_coursed_supertile(
         rows=rows,
         usage_counts={k: v for k, v in total_usage_counts.items() if v > 0},
         total_shared_adjacent_joints=total_shared_adjacent_joints,
+        cross_tile_shared_joints=cross_tile_shared_joints,
         notes=notes,
     )
