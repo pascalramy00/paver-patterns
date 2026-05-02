@@ -162,6 +162,11 @@ class SearchCoursedPatternsOptions(BaseModel):
     min_row_count: int = Field(default=1, ge=1)
     max_row_count: int | None = Field(default=None, ge=1)
     max_row_solutions: int = Field(default=24, ge=1)
+    svg_out_dir: str | None = None
+    tiles_x: int = Field(default=3, ge=1)
+    tiles_y: int = Field(default=3, ge=1)
+    scale: float = Field(default=0.2, gt=0)
+    outline_stroke: int = Field(default=5, ge=1)
 
 
 class ModularSearchHit(BaseModel):
@@ -175,6 +180,7 @@ class CoursedSearchHit(BaseModel):
     suggestion: CoursedDimensionSuggestion
     result: CoursedSupertileSolution
     score: PatternScore
+    svg_out: str | None = None
 
 
 class SearchModularPatternsResponse(BaseModel):
@@ -184,6 +190,7 @@ class SearchModularPatternsResponse(BaseModel):
     suggestions_considered: int
     solved_count: int
     results: list[ModularSearchHit]
+    gallery_out: str | None = None
     notes: list[str] = Field(default_factory=list)
 
 
@@ -194,6 +201,7 @@ class SearchCoursedPatternsResponse(BaseModel):
     suggestions_considered: int
     solved_count: int
     results: list[CoursedSearchHit]
+    gallery_out: str | None = None
     notes: list[str] = Field(default_factory=list)
 
 
@@ -245,4 +253,28 @@ class SearchWrappedModularPatternsResponse(BaseModel):
     suggestions_considered: int
     solved_count: int
     results: list[WrappedModularSearchHit]
+    gallery_out: str | None = None
+    notes: list[str] = Field(default_factory=list)
+
+
+class SearchPatternsOptions(BaseModel):
+    product_path: str
+    max_suggestions: int = Field(default=12, ge=1)
+    max_results: int = Field(default=6, ge=1)
+    require_all_stones: bool = True
+    max_solutions_per_suggestion: int = Field(default=4, ge=1)
+    max_row_solutions: int = Field(default=24, ge=1)
+    svg_out_dir: str | None = None
+    tiles_x: int = Field(default=3, ge=1)
+    tiles_y: int = Field(default=3, ge=1)
+    scale: int = Field(default=60, ge=10)
+    outline_stroke: int = Field(default=5, ge=1)
+
+
+class SearchPatternsResponse(BaseModel):
+    slug: str
+    name: str
+    engine: str
+    modular_wrapped: SearchWrappedModularPatternsResponse | None = None
+    coursed: SearchCoursedPatternsResponse | None = None
     notes: list[str] = Field(default_factory=list)

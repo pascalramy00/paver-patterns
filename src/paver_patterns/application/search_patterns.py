@@ -29,7 +29,8 @@ from paver_patterns.scoring.pattern_score import (
     score_coursed_supertile,
     score_modular_solution,
 )
-from paver_patterns.render.svg import write_modular_svg
+from paver_patterns.render.svg import write_coursed_svg, write_modular_svg
+from paver_patterns.render.html_gallery import write_modular_gallery, write_coursed_gallery
 
 # TODO Improvements
 # allow multiple solutions per suggested dimension
@@ -195,6 +196,37 @@ def _safe_score_text(score: float) -> str:
     return f"{score:.3f}".replace(".", "-")
 
 
+def _write_coursed_search_svgs(
+    hits: list[CoursedSearchHit],
+    *,
+    svg_out_dir: str,
+    tiles_x: int,
+    tiles_y: int,
+    scale: float,
+    outline_stroke: int,
+) -> None:
+    out_dir = Path(svg_out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    for index, hit in enumerate(hits, start=1):
+        filename = (
+            f"{index:02d}"
+            f"_{hit.result.row_length_mm}x{hit.result.total_height_mm}mm"
+            f"_{hit.result.row_count}rows"
+            f"_score-{_safe_score_text(hit.score.composite_score)}.svg"
+        )
+        out_path = out_dir / filename
+        written = write_coursed_svg(
+            hit.result,
+            out_path,
+            scale=scale,
+            tiles_x=tiles_x,
+            tiles_y=tiles_y,
+            outline_stroke=outline_stroke,
+        )
+        hit.svg_out = str(written)
+
+
 def _write_modular_search_svgs(
     hits: list[ModularSearchHit],
     *,
@@ -289,6 +321,7 @@ def search_modular_patterns(
         options.max_results,
     )
 
+    gallery_out: str | None = None
     if options.svg_out_dir is not None:
         _write_modular_search_svgs(
             diverse_hits,
@@ -298,6 +331,12 @@ def search_modular_patterns(
             scale=options.scale,
             outline_stroke=options.outline_stroke,
         )
+        gallery_path = write_modular_gallery(
+            diverse_hits,
+            Path(options.svg_out_dir) / "index.html",
+            title=suggested.name,
+        )
+        gallery_out = str(gallery_path)
 
     notes = list(suggested.notes)
     notes.append(
@@ -318,6 +357,7 @@ def search_modular_patterns(
         suggestions_considered=len(suggested.suggestions),
         solved_count=len(deduped_hits),
         results=diverse_hits,
+        gallery_out=gallery_out,
         notes=notes,
     )
 
@@ -386,6 +426,23 @@ def search_coursed_patterns(
         options.max_results,
     )
 
+    gallery_out: str | None = None
+    if options.svg_out_dir is not None:
+        _write_coursed_search_svgs(
+            diverse_hits,
+            svg_out_dir=options.svg_out_dir,
+            tiles_x=options.tiles_x,
+            tiles_y=options.tiles_y,
+            scale=options.scale,
+            outline_stroke=options.outline_stroke,
+        )
+        gallery_path = write_coursed_gallery(
+            diverse_hits,
+            Path(options.svg_out_dir) / "index.html",
+            title=suggested.name,
+        )
+        gallery_out = str(gallery_path)
+
     notes = list(suggested.notes)
     notes.append(
         "results are ranked across successfully solved suggested dimensions")
@@ -394,6 +451,9 @@ def search_coursed_patterns(
     if diversity_penalty_count > 0:
         notes.append(
             "diversity-aware selection applied to avoid overly similar coursed results")
+    if options.svg_out_dir is not None:
+        notes.append(
+            "svg previews were exported for returned coursed search results")
 
     return SearchCoursedPatternsResponse(
         slug=suggested.slug,
@@ -402,5 +462,6 @@ def search_coursed_patterns(
         suggestions_considered=len(suggested.suggestions),
         solved_count=len(deduped_hits),
         results=diverse_hits,
+        gallery_out=gallery_out,
         notes=notes,
     )

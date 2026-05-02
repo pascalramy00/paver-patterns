@@ -17,6 +17,7 @@ from paver_patterns.engines.modular.solver_wrapped import (
     solve_modular_tori,
 )
 from paver_patterns.render.svg import write_modular_wrapped_svg
+from paver_patterns.render.html_gallery import write_wrapped_modular_gallery
 from paver_patterns.scoring.pattern_score import score_wrapped_modular_solution
 
 
@@ -215,6 +216,7 @@ def search_wrapped_modular_patterns(
         options.max_results,
     )
 
+    gallery_out: str | None = None
     if options.svg_out_dir is not None:
         _write_wrapped_search_svgs(
             diverse_hits,
@@ -224,6 +226,12 @@ def search_wrapped_modular_patterns(
             scale=options.scale,
             outline_stroke=options.outline_stroke,
         )
+        gallery_path = write_wrapped_modular_gallery(
+            diverse_hits,
+            Path(options.svg_out_dir) / "index.html",
+            title=suggested.name,
+        )
+        gallery_out = str(gallery_path)
 
     notes = list(suggested.notes)
     notes.append(
@@ -247,5 +255,6 @@ def search_wrapped_modular_patterns(
         suggestions_considered=len(suggested.suggestions),
         solved_count=len(deduped_hits),
         results=diverse_hits,
+        gallery_out=gallery_out,
         notes=notes,
     )
