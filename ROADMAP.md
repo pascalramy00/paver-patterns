@@ -65,8 +65,8 @@
 
 - [x] SVG export for modular (multi-tile repeat)
 - [x] SVG export for wrapped modular
-- [ ] SVG export for coursed supertiles
-- [ ] HTML gallery output (multiple patterns side-by-side)
+- [x] SVG export for coursed supertiles
+- [x] HTML gallery output (multiple patterns side-by-side)
 
 ---
 
@@ -76,7 +76,7 @@
 - [x] `solve-modular`, `solve-coursed`, `solve-modular-wrapped`
 - [x] `suggest-modular-dimensions`, `suggest-coursed-dimensions`
 - [x] `search-modular`, `search-modular-wrapped`, `search-coursed`
-- [ ] `search` — unified entry point that auto-selects engine
+- [x] `search` — unified entry point that auto-selects engine
 - [ ] `catalog search` — batch search across all fixtures
 
 ---

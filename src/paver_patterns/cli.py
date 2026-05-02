@@ -23,6 +23,7 @@ from paver_patterns.application.suggest_dimensions import (
 from paver_patterns.application.types import (
     SearchCoursedPatternsOptions,
     SearchModularPatternsOptions,
+    SearchPatternsOptions,
     SolveCoursedOptions,
     SolveCoursedRowOptions,
     SolveModularOptions,
@@ -35,6 +36,7 @@ from paver_patterns.application.types import (
 from paver_patterns.application.search_wrapped_patterns import (
     search_wrapped_modular_patterns,
 )
+from paver_patterns.application.search import search_patterns
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -228,6 +230,11 @@ def search_coursed_command(
     min_row_count: int = typer.Option(1, "--min-row-count", min=1),
     max_row_count: int | None = typer.Option(None, "--max-row-count", min=1),
     max_row_solutions: int = typer.Option(24, "--max-row-solutions", min=1),
+    svg_out_dir: str | None = typer.Option(None, "--svg-out-dir"),
+    tiles_x: int = typer.Option(3, "--tiles-x", min=1),
+    tiles_y: int = typer.Option(3, "--tiles-y", min=1),
+    scale: float = typer.Option(0.2, "--scale", min=0.01),
+    outline_stroke: int = typer.Option(5, "--outline-stroke", min=1),
 ) -> None:
     result = search_coursed_patterns(
         SearchCoursedPatternsOptions(
@@ -238,6 +245,48 @@ def search_coursed_command(
             min_row_count=min_row_count,
             max_row_count=max_row_count,
             max_row_solutions=max_row_solutions,
+            svg_out_dir=svg_out_dir,
+            tiles_x=tiles_x,
+            tiles_y=tiles_y,
+            scale=scale,
+            outline_stroke=outline_stroke,
+        )
+    )
+    print(result.model_dump_json(indent=2))
+
+
+@app.command("search")
+def search_command(
+    path: str,
+    max_suggestions: int = typer.Option(12, "--max-suggestions", min=1),
+    max_results: int = typer.Option(6, "--max-results", min=1),
+    require_all_stones: bool = typer.Option(
+        True, "--require-all-stones/--no-require-all-stones"
+    ),
+    max_solutions_per_suggestion: int = typer.Option(
+        4, "--max-solutions-per-suggestion", min=1
+    ),
+    max_row_solutions: int = typer.Option(24, "--max-row-solutions", min=1),
+    svg_out_dir: str | None = typer.Option(None, "--svg-out-dir"),
+    tiles_x: int = typer.Option(3, "--tiles-x", min=1),
+    tiles_y: int = typer.Option(3, "--tiles-y", min=1),
+    scale: int = typer.Option(60, "--scale", min=10),
+    outline_stroke: int = typer.Option(5, "--outline-stroke", min=1),
+) -> None:
+    """Auto-detect engine and search for the best patterns."""
+    result = search_patterns(
+        SearchPatternsOptions(
+            product_path=path,
+            max_suggestions=max_suggestions,
+            max_results=max_results,
+            require_all_stones=require_all_stones,
+            max_solutions_per_suggestion=max_solutions_per_suggestion,
+            max_row_solutions=max_row_solutions,
+            svg_out_dir=svg_out_dir,
+            tiles_x=tiles_x,
+            tiles_y=tiles_y,
+            scale=scale,
+            outline_stroke=outline_stroke,
         )
     )
     print(result.model_dump_json(indent=2))
