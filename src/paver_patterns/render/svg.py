@@ -7,17 +7,17 @@ from paver_patterns.engines.coursed.solver import CoursedSupertileSolution
 from paver_patterns.engines.modular.solver_wrapped import WrappedModularSolveResult
 
 _TILE_FILLS = [
-    "#dbeafe",
-    "#dcfce7",
-    "#fef3c7",
-    "#fce7f3",
-    "#e9d5ff",
-    "#cffafe",
+    "#93c5fd",  # blue
+    "#86efac",  # green
+    "#fcd34d",  # amber
+    "#f9a8d4",  # pink
+    "#c4b5fd",  # violet
+    "#67e8f9",  # cyan
 ]
 
 
-def _tile_fill(ix: int, iy: int) -> str:
-    return _TILE_FILLS[(ix + 2 * iy) % len(_TILE_FILLS)]
+def _tile_fill(tx: int, ty: int) -> str:
+    return _TILE_FILLS[(tx + 2 * ty) % len(_TILE_FILLS)]
 
 
 def _wrapped_axis_segments(start: int, length: int, period: int) -> list[tuple[int, int]]:
@@ -58,15 +58,8 @@ def write_modular_svg(
         for tx in range(tiles_x):
             off_x = tx * super_w
             off_y = ty * super_h
-            tile_fill = _tile_fill(tx, ty)
+            fill = _tile_fill(tx, ty)
 
-            # tint the whole supertile
-            parts.append(
-                f'<rect x="{off_x}" y="{off_y}" width="{super_w}" height="{super_h}" '
-                f'fill="{tile_fill}" fill-opacity="0.35" stroke="none"/>'
-            )
-
-            # draw stones inside that supertile, all using the same tile color
             for placement in solution.placements:
                 x = off_x + placement.x_u * scale
                 y = off_y + placement.y_u * scale
@@ -75,8 +68,7 @@ def write_modular_svg(
 
                 parts.append(
                     f'<rect x="{x}" y="{y}" width="{w}" height="{h}" '
-                    f'fill="{tile_fill}" fill-opacity="0.7" '
-                    f'stroke="#222" stroke-width="{stroke_width}"/>'
+                    f'fill="{fill}" stroke="#333" stroke-width="{stroke_width}"/>'
                 )
 
                 if show_labels:
@@ -89,7 +81,6 @@ def write_modular_svg(
                         f"</text>"
                     )
 
-            # outline the repeating supertile
             parts.append(
                 f'<rect x="{off_x}" y="{off_y}" width="{super_w}" height="{super_h}" '
                 f'fill="none" stroke="#000" stroke-width="{outline_stroke}"/>'
@@ -128,12 +119,7 @@ def write_coursed_svg(
         for tx in range(tiles_x):
             off_x = tx * super_w
             off_y = ty * super_h
-            tile_fill = _tile_fill(tx, ty)
-
-            parts.append(
-                f'<rect x="{off_x}" y="{off_y}" width="{super_w}" height="{super_h}" '
-                f'fill="{tile_fill}" fill-opacity="0.35" stroke="none"/>'
-            )
+            fill = _tile_fill(tx, ty)
 
             for super_row in solution.rows:
                 row_y = off_y + round(super_row.y_mm * scale)
@@ -146,8 +132,7 @@ def write_coursed_svg(
 
                     parts.append(
                         f'<rect x="{x}" y="{y}" width="{w}" height="{h}" '
-                        f'fill="{tile_fill}" fill-opacity="0.7" '
-                        f'stroke="#222" stroke-width="{stroke_width}"/>'
+                        f'fill="{fill}" stroke="#333" stroke-width="{stroke_width}"/>'
                     )
 
                     if show_labels:
@@ -193,51 +178,33 @@ def write_modular_wrapped_svg(
     parts: list[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{canvas_w}" height="{canvas_h}" viewBox="0 0 {canvas_w} {canvas_h}">',
         f'<rect x="0" y="0" width="{canvas_w}" height="{canvas_h}" fill="white"/>',
+        # clip so cross-boundary fragments don't bleed outside the canvas
+        f'<defs><clipPath id="cv"><rect x="0" y="0" width="{canvas_w}" height="{canvas_h}"/></clipPath></defs>',
+        '<g clip-path="url(#cv)">',
     ]
 
     for ty in range(tiles_y):
         for tx in range(tiles_x):
             off_x = tx * super_w
             off_y = ty * super_h
-            tile_fill = _tile_fill(tx, ty)
-
-            parts.append(
-                f'<rect x="{off_x}" y="{off_y}" width="{super_w}" height="{super_h}" '
-                f'fill="{tile_fill}" fill-opacity="0.35" stroke="none"/>'
-            )
+            fill = _tile_fill(tx, ty)
 
             for placement in solution.placements:
-                x_segments = _wrapped_axis_segments(
-                    placement.x_u,
-                    placement.width_u,
-                    solution.board_width_u,
-                )
-                y_segments = _wrapped_axis_segments(
-                    placement.y_u,
-                    placement.height_u,
-                    solution.board_height_u,
-                )
+                # Draw at world position — no splitting.
+                # Fragments that cross into adjacent tiles keep this tile's color.
+                x = off_x + placement.x_u * scale
+                y = off_y + placement.y_u * scale
+                w = placement.width_u * scale
+                h = placement.height_u * scale
 
-                for seg_x_u, seg_w_u in x_segments:
-                    for seg_y_u, seg_h_u in y_segments:
-                        x = off_x + seg_x_u * scale
-                        y = off_y + seg_y_u * scale
-                        w = seg_w_u * scale
-                        h = seg_h_u * scale
-
-                        parts.append(
-                            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" '
-                            f'fill="{tile_fill}" fill-opacity="0.7" '
-                            f'stroke="#222" stroke-width="{stroke_width}"/>'
-                        )
+                parts.append(
+                    f'<rect x="{x}" y="{y}" width="{w}" height="{h}" '
+                    f'fill="{fill}" stroke="#333" stroke-width="{stroke_width}"/>'
+                )
 
                 if show_labels:
-                    cx_u = (placement.x_u + placement.width_u /
-                            2) % solution.board_width_u
-                    cy_u = (placement.y_u + placement.height_u /
-                            2) % solution.board_height_u
-                    cx = off_x + cx_u * scale
-                    cy = off_y + cy_u * scale
+                    cx = x + w / 2
+                    cy = y + h / 2
                     parts.append(
                         f'<text x="{cx}" y="{cy}" text-anchor="middle" dominant-baseline="middle" '
                         f'font-family="Arial, sans-serif" font-size="{max(12, scale // 3)}" fill="#111">'
@@ -245,6 +212,13 @@ def write_modular_wrapped_svg(
                         f"</text>"
                     )
 
+    parts.append('</g>')
+
+    # tile outlines on top so they're always visible
+    for ty in range(tiles_y):
+        for tx in range(tiles_x):
+            off_x = tx * super_w
+            off_y = ty * super_h
             parts.append(
                 f'<rect x="{off_x}" y="{off_y}" width="{super_w}" height="{super_h}" '
                 f'fill="none" stroke="#000" stroke-width="{outline_stroke}"/>'
