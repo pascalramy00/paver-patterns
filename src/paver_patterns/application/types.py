@@ -260,6 +260,31 @@ class SearchWrappedModularPatternsResponse(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class SearchShearedPatternsOptions(BaseModel):
+    product_path: str
+    max_results: int = Field(default=4, ge=1)
+    k_max: int = Field(default=12, ge=1)
+    max_repeat_width_mm: int | None = None
+    max_repeat_height_mm: int | None = None
+    time_limit_sec: float = Field(default=30.0, gt=0)
+    per_lattice_sec: float = Field(default=2.0, gt=0)
+    require_shear: bool = True
+    svg_out_dir: str | None = None
+    tiles_x: int = Field(default=4, ge=1)
+    tiles_y: int = Field(default=4, ge=1)
+    scale: int = Field(default=60, ge=10)
+    outline_stroke: int = Field(default=6, ge=0)
+
+
+class SearchShearedPatternsResponse(BaseModel):
+    slug: str
+    name: str
+    module_mm: int
+    solved_count: int
+    results: list  # list[ShearedSolveResult] — imported at runtime to avoid circular
+    notes: list[str] = Field(default_factory=list)
+
+
 class SearchPatternsOptions(BaseModel):
     product_path: str
     max_suggestions: int = Field(default=12, ge=1)

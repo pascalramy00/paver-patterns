@@ -5,6 +5,7 @@ from pathlib import Path
 from paver_patterns.engines.modular.solver import ModularSolveResult
 from paver_patterns.engines.coursed.solver import CoursedSupertileSolution
 from paver_patterns.engines.modular.solver_wrapped import WrappedModularSolveResult
+from paver_patterns.engines.modular.solver_sheared import ShearedSolveResult
 
 _TILE_FILLS = [
     "#93c5fd",  # blue
@@ -223,6 +224,87 @@ def write_modular_wrapped_svg(
                 f'<rect x="{off_x}" y="{off_y}" width="{super_w}" height="{super_h}" '
                 f'fill="none" stroke="#000" stroke-width="{outline_stroke}"/>'
             )
+
+    parts.append("</svg>")
+    out_path.write_text("\n".join(parts), encoding="utf-8")
+    return out_path
+
+
+def write_sheared_svg(
+    result: "ShearedSolveResult",
+    path: "str | Path",
+    *,
+    scale: int = 60,
+    stroke_width: int = 2,
+    outline_stroke: int = 6,
+    tiles_x: int = 4,
+    tiles_y: int = 4,
+    show_labels: bool = True,
+) -> Path:
+    """
+    Render a plane patch of tiles_x × tiles_y repeats of the sheared lattice.
+    Each repeating unit (parallelogram spanned by v1=(W,0) and v2=(S,H)) is
+    outlined in thick black. Copy (i,j) is offset by (i*W+j*S, j*H).
+    """
+    out_path = Path(path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    W, H, S = result.lattice_W, result.lattice_H, result.lattice_S
+
+    world_w = tiles_x * W + (tiles_y - 1) * S
+    world_h = tiles_y * H
+    canvas_w = world_w * scale
+    canvas_h = world_h * scale
+
+    parts: list[str] = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{canvas_w}" height="{canvas_h}" '
+        f'viewBox="0 0 {canvas_w} {canvas_h}">',
+        f'<rect x="0" y="0" width="{canvas_w}" height="{canvas_h}" fill="white"/>',
+        f'<defs><clipPath id="cv"><rect x="0" y="0" width="{canvas_w}" height="{canvas_h}"/></clipPath></defs>',
+        '<g clip-path="url(#cv)">',
+    ]
+
+    for j in range(tiles_y):
+        for i in range(tiles_x):
+            off_x = i * W + j * S
+            off_y = j * H
+            fill = _tile_fill(i, j)
+
+            for p in result.placements:
+                rx = (off_x + p.origin_x) * scale
+                ry = (off_y + p.origin_y) * scale
+                rw = p.width_u * scale
+                rh = p.height_u * scale
+                parts.append(
+                    f'<rect x="{rx}" y="{ry}" width="{rw}" height="{rh}" '
+                    f'fill="{fill}" stroke="#333" stroke-width="{stroke_width}"/>'
+                )
+                if show_labels:
+                    lx = rx + rw / 2
+                    ly = ry + rh / 2
+                    parts.append(
+                        f'<text x="{lx}" y="{ly}" text-anchor="middle" '
+                        f'dominant-baseline="middle" font-family="Arial, sans-serif" '
+                        f'font-size="{max(10, scale // 3)}" fill="#111">'
+                        f'{p.stone_key}</text>'
+                    )
+
+    parts.append('</g>')
+
+    if outline_stroke > 0:
+        for j in range(tiles_y):
+            for i in range(tiles_x):
+                off_x = i * W + j * S
+                off_y = j * H
+                ax, ay = off_x * scale, off_y * scale
+                bx, by = (off_x + W) * scale, off_y * scale
+                cx, cy = (off_x + W + S) * scale, (off_y + H) * scale
+                dx, dy = (off_x + S) * scale, (off_y + H) * scale
+                pts = f"{ax},{ay} {bx},{by} {cx},{cy} {dx},{dy}"
+                parts.append(
+                    f'<polygon points="{pts}" fill="none" stroke="#000" '
+                    f'stroke-width="{outline_stroke}"/>'
+                )
 
     parts.append("</svg>")
     out_path.write_text("\n".join(parts), encoding="utf-8")

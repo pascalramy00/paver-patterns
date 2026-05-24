@@ -37,6 +37,8 @@ from paver_patterns.application.search_wrapped_patterns import (
     search_wrapped_modular_patterns,
 )
 from paver_patterns.application.search import search_patterns
+from paver_patterns.application.search_sheared_patterns import search_sheared_patterns
+from paver_patterns.application.types import SearchShearedPatternsOptions
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -365,6 +367,43 @@ def search_modular_wrapped_command(
             scale=scale,
             outline_stroke=outline_stroke,
             prioritize_pallet_ratio=prioritize_pallet_ratio,
+        )
+    )
+    print(result.model_dump_json(indent=2))
+
+
+@app.command("search-modular-sheared")
+def search_modular_sheared_command(
+    path: str,
+    max_results: int = typer.Option(4, "--max-results", min=1),
+    k_max: int = typer.Option(12, "--k-max", min=1),
+    max_repeat_width_mm: int | None = typer.Option(None, "--max-repeat-width-mm"),
+    max_repeat_height_mm: int | None = typer.Option(None, "--max-repeat-height-mm"),
+    time_limit_sec: float = typer.Option(30.0, "--time-limit-sec"),
+    per_lattice_sec: float = typer.Option(2.0, "--per-lattice-sec"),
+    require_shear: bool = typer.Option(True, "--require-shear/--no-require-shear"),
+    svg_out_dir: str | None = typer.Option(None, "--svg-out-dir"),
+    tiles_x: int = typer.Option(4, "--tiles-x", min=1),
+    tiles_y: int = typer.Option(4, "--tiles-y", min=1),
+    scale: int = typer.Option(60, "--scale", min=10),
+    outline_stroke: int = typer.Option(6, "--outline-stroke", min=0),
+) -> None:
+    """Search for interlocking modular patterns on a sheared lattice."""
+    result = search_sheared_patterns(
+        SearchShearedPatternsOptions(
+            product_path=path,
+            max_results=max_results,
+            k_max=k_max,
+            max_repeat_width_mm=max_repeat_width_mm,
+            max_repeat_height_mm=max_repeat_height_mm,
+            time_limit_sec=time_limit_sec,
+            per_lattice_sec=per_lattice_sec,
+            require_shear=require_shear,
+            svg_out_dir=svg_out_dir,
+            tiles_x=tiles_x,
+            tiles_y=tiles_y,
+            scale=scale,
+            outline_stroke=outline_stroke,
         )
     )
     print(result.model_dump_json(indent=2))
