@@ -15,10 +15,6 @@ from paver_patterns.application.inspect_product import inspect_product
 from paver_patterns.application.search_patterns import (
     search_coursed_patterns,
     search_modular_patterns,
-    search_modular_patterns_cpsat,
-)
-from paver_patterns.application.search_wrapped_patterns import (
-    search_wrapped_modular_patterns_cpsat,
 )
 from paver_patterns.application.suggest_dimensions import (
     suggest_coursed_dimensions,
@@ -355,90 +351,6 @@ def search_modular_wrapped_command(
     ),
 ) -> None:
     result = search_wrapped_modular_patterns(
-        SearchWrappedModularPatternsOptions(
-            product_path=path,
-            max_suggestions=max_suggestions,
-            max_results=max_results,
-            require_all_stones=require_all_stones,
-            min_width_u=min_width_u,
-            min_height_u=min_height_u,
-            max_solutions_per_suggestion=max_solutions_per_suggestion,
-            svg_out_dir=svg_out_dir,
-            tiles_x=tiles_x,
-            tiles_y=tiles_y,
-            scale=scale,
-            outline_stroke=outline_stroke,
-            prioritize_pallet_ratio=prioritize_pallet_ratio,
-        )
-    )
-    print(result.model_dump_json(indent=2))
-
-
-@app.command("search-modular-cpsat")
-def search_modular_cpsat_command(
-    path: str,
-    max_suggestions: int = typer.Option(12, "--max-suggestions", min=1),
-    max_results: int = typer.Option(6, "--max-results", min=1),
-    require_all_stones: bool = typer.Option(
-        True, "--require-all-stones/--no-require-all-stones"
-    ),
-    min_width_u: int | None = typer.Option(None, "--min-width-u", min=1),
-    min_height_u: int | None = typer.Option(None, "--min-height-u", min=1),
-    max_solutions_per_suggestion: int = typer.Option(
-        4, "--max-solutions-per-suggestion", min=1
-    ),
-    svg_out_dir: str | None = typer.Option(None, "--svg-out-dir"),
-    tiles_x: int = typer.Option(3, "--tiles-x", min=1),
-    tiles_y: int = typer.Option(3, "--tiles-y", min=1),
-    scale: int = typer.Option(60, "--scale", min=10),
-    outline_stroke: int = typer.Option(5, "--outline-stroke", min=1),
-    prioritize_pallet_ratio: bool = typer.Option(
-        False, "--prioritize-pallet-ratio/--no-prioritize-pallet-ratio"
-    ),
-) -> None:
-    result = search_modular_patterns_cpsat(
-        SearchModularPatternsOptions(
-            product_path=path,
-            max_suggestions=max_suggestions,
-            max_results=max_results,
-            require_all_stones=require_all_stones,
-            min_width_u=min_width_u,
-            min_height_u=min_height_u,
-            max_solutions_per_suggestion=max_solutions_per_suggestion,
-            svg_out_dir=svg_out_dir,
-            tiles_x=tiles_x,
-            tiles_y=tiles_y,
-            scale=scale,
-            outline_stroke=outline_stroke,
-            prioritize_pallet_ratio=prioritize_pallet_ratio,
-        )
-    )
-    print(result.model_dump_json(indent=2))
-
-
-@app.command("search-modular-wrapped-cpsat")
-def search_modular_wrapped_cpsat_command(
-    path: str,
-    max_suggestions: int = typer.Option(12, "--max-suggestions", min=1),
-    max_results: int = typer.Option(6, "--max-results", min=1),
-    require_all_stones: bool = typer.Option(
-        True, "--require-all-stones/--no-require-all-stones"
-    ),
-    min_width_u: int | None = typer.Option(None, "--min-width-u", min=1),
-    min_height_u: int | None = typer.Option(None, "--min-height-u", min=1),
-    max_solutions_per_suggestion: int = typer.Option(
-        4, "--max-solutions-per-suggestion", min=1
-    ),
-    svg_out_dir: str | None = typer.Option(None, "--svg-out-dir"),
-    tiles_x: int = typer.Option(3, "--tiles-x", min=1),
-    tiles_y: int = typer.Option(3, "--tiles-y", min=1),
-    scale: int = typer.Option(60, "--scale", min=10),
-    outline_stroke: int = typer.Option(5, "--outline-stroke", min=1),
-    prioritize_pallet_ratio: bool = typer.Option(
-        False, "--prioritize-pallet-ratio/--no-prioritize-pallet-ratio"
-    ),
-) -> None:
-    result = search_wrapped_modular_patterns_cpsat(
         SearchWrappedModularPatternsOptions(
             product_path=path,
             max_suggestions=max_suggestions,
