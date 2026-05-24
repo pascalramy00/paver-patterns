@@ -94,6 +94,7 @@ class SuggestModularDimensionsOptions(BaseModel):
     require_all_stones: bool = True
     min_width_u: int | None = Field(default=None, ge=1)
     min_height_u: int | None = Field(default=None, ge=1)
+    prioritize_pallet_ratio: bool = False
 
 
 class SuggestCoursedDimensionsOptions(BaseModel):
@@ -152,6 +153,7 @@ class SearchModularPatternsOptions(BaseModel):
     tiles_y: int = Field(default=3, ge=1)
     scale: int = Field(default=60, ge=10)
     outline_stroke: int = Field(default=5, ge=1)
+    prioritize_pallet_ratio: bool = False
 
 
 class SearchCoursedPatternsOptions(BaseModel):
@@ -237,6 +239,7 @@ class SearchWrappedModularPatternsOptions(BaseModel):
     tiles_y: int = Field(default=3, ge=1)
     scale: int = Field(default=60, ge=10)
     outline_stroke: int = Field(default=5, ge=1)
+    prioritize_pallet_ratio: bool = False
 
 
 class WrappedModularSearchHit(BaseModel):

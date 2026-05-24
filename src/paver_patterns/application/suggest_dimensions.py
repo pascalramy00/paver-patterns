@@ -14,7 +14,9 @@ from paver_patterns.application.types import (
 from paver_patterns.catalog.loader import load_product_set
 from paver_patterns.domain.coursed_analysis import analyze_coursed_product
 from paver_patterns.domain.modular_analysis import analyze_modular_product
+from paver_patterns.domain.models import ProductSet
 from paver_patterns.utils.math_utils import gcd_many
+from paver_patterns.scoring.pallet_alignment import _normalize_ratio
 
 
 def _clamp_score(value: float) -> float:
@@ -48,6 +50,44 @@ def _gcd_from_values(values: list[int]) -> int:
     for value in values:
         current = gcd(current, value)
     return current
+
+
+def _calculate_min_area_for_pallet_ratio(
+    product: ProductSet,
+    stone_area_by_key: dict[str, int],
+) -> int | None:
+    """Calculate minimum board area needed to achieve pallet ratio.
+
+    Returns the area of one unit of the pallet ratio pattern.
+    For example, if pallet is {A: 32, B: 32, C: 16} (ratio 2:2:1),
+    and stone areas are {A: 1, B: 4, C: 6}, then minimum area = 2*1 + 2*4 + 1*6 = 16.
+    """
+    if product.inventory is None:
+        return None
+
+    pallet_dict: dict[str, int] | None = None
+    if product.inventory.mixed_pallet is not None:
+        pallet_dict = {
+            item.stone_key: item.units
+            for item in product.inventory.mixed_pallet.items
+        }
+    elif product.inventory.per_stone_pallet is not None:
+        pallet_dict = {
+            item.stone_key: item.units_per_pallet
+            for item in product.inventory.per_stone_pallet.items
+        }
+
+    if pallet_dict is None:
+        return None
+
+    normalized_ratio = _normalize_ratio(pallet_dict)
+
+    min_area = sum(
+        normalized_ratio.get(key, 0) * stone_area_by_key.get(key, 0)
+        for key in normalized_ratio.keys()
+    )
+
+    return min_area if min_area > 0 else None
 
 
 def _mixed_pallet_inventory_fit_score(
@@ -121,6 +161,12 @@ def suggest_modular_dimensions(
             for item in product.inventory.mixed_pallet.items
         }
 
+    pallet_ratio_min_area: int | None = None
+    if options.prioritize_pallet_ratio:
+        pallet_ratio_min_area = _calculate_min_area_for_pallet_ratio(
+            product, stone_area_by_key
+        )
+
     area_gcd = gcd_many(stone_areas)
     min_required_area = sum(
         stone_areas) if options.require_all_stones else min(stone_areas)
@@ -140,6 +186,9 @@ def suggest_modular_dimensions(
                 continue
 
             if area_u2 % area_gcd != 0:
+                continue
+
+            if pallet_ratio_min_area is not None and area_u2 % pallet_ratio_min_area != 0:
                 continue
 
             fit_count = _modular_fit_count(width_u, height_u, stone_variants)
@@ -383,6 +432,12 @@ def suggest_wrapped_modular_dimensions(
             for item in product.inventory.mixed_pallet.items
         }
 
+    pallet_ratio_min_area: int | None = None
+    if options.prioritize_pallet_ratio:
+        pallet_ratio_min_area = _calculate_min_area_for_pallet_ratio(
+            product, stone_area_by_key
+        )
+
     area_gcd = gcd_many(stone_areas)
     min_required_area = (
         sum(stone_areas) if options.require_all_stones else min(stone_areas)
@@ -405,6 +460,9 @@ def suggest_wrapped_modular_dimensions(
                 continue
 
             if area_u2 % area_gcd != 0:
+                continue
+
+            if pallet_ratio_min_area is not None and area_u2 % pallet_ratio_min_area != 0:
                 continue
 
             fit_count = _modular_fit_count(width_u, height_u, stone_variants)

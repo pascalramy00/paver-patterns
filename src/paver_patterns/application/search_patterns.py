@@ -25,10 +25,12 @@ from paver_patterns.engines.modular.solver import (
     ModularSolveResult,
     solve_modular_rectangles,
 )
+from paver_patterns.engines.modular.solver_cpsat import solve_modular_rectangles_cpsat
 from paver_patterns.scoring.pattern_score import (
     score_coursed_supertile,
     score_modular_solution,
 )
+from paver_patterns.scoring.pallet_alignment import usage_counts_match_pallet_ratio
 from paver_patterns.render.svg import write_coursed_svg, write_modular_svg
 from paver_patterns.render.html_gallery import write_modular_gallery, write_coursed_gallery
 
@@ -269,6 +271,7 @@ def search_modular_patterns(
             require_all_stones=options.require_all_stones,
             min_width_u=options.min_width_u,
             min_height_u=options.min_height_u,
+            prioritize_pallet_ratio=options.prioritize_pallet_ratio,
         )
     )
 
@@ -315,6 +318,16 @@ def search_modular_patterns(
         seen_signatures.add(signature)
         deduped_hits.append(item)
 
+    pallet_mismatch_count = 0
+    if options.prioritize_pallet_ratio:
+        filtered_hits: list[ModularSearchHit] = []
+        for item in deduped_hits:
+            if usage_counts_match_pallet_ratio(product, item.result.usage_counts):
+                filtered_hits.append(item)
+            else:
+                pallet_mismatch_count += 1
+        deduped_hits = filtered_hits
+
     duplicate_count = len(raw_hits) - len(deduped_hits)
     diverse_hits, diversity_penalty_count = _select_diverse_modular_hits(
         deduped_hits,
@@ -343,6 +356,9 @@ def search_modular_patterns(
         "results are ranked across successfully solved suggested dimensions and multiple solution candidates")
     if duplicate_count > 0:
         notes.append(f"{duplicate_count} duplicate modular result(s) removed")
+    if options.prioritize_pallet_ratio and pallet_mismatch_count > 0:
+        notes.append(
+            f"pallet ratio matching enabled: {pallet_mismatch_count} pattern(s) rejected for not matching pallet ratio")
     if diversity_penalty_count > 0:
         notes.append(
             "diversity-aware selection applied to avoid overly similar modular results")
@@ -459,6 +475,125 @@ def search_coursed_patterns(
         slug=suggested.slug,
         name=suggested.name,
         course_height_mm=suggested.course_height_mm,
+        suggestions_considered=len(suggested.suggestions),
+        solved_count=len(deduped_hits),
+        results=diverse_hits,
+        gallery_out=gallery_out,
+        notes=notes,
+    )
+
+
+def search_modular_patterns_cpsat(
+    options: SearchModularPatternsOptions,
+) -> SearchModularPatternsResponse:
+    product = load_product_set(options.product_path)
+
+    suggested = suggest_modular_dimensions(
+        SuggestModularDimensionsOptions(
+            product_path=options.product_path,
+            max_suggestions=options.max_suggestions,
+            require_all_stones=options.require_all_stones,
+            min_width_u=options.min_width_u,
+            min_height_u=options.min_height_u,
+            prioritize_pallet_ratio=options.prioritize_pallet_ratio,
+        )
+    )
+
+    raw_hits: list[ModularSearchHit] = []
+
+    for suggestion in suggested.suggestions:
+        try:
+            batch = solve_modular_rectangles_cpsat(
+                product=product,
+                width_u=suggestion.width_u,
+                height_u=suggestion.height_u,
+                require_all_stones=options.require_all_stones,
+                max_solutions=options.max_solutions_per_suggestion,
+            )
+        except ValueError:
+            continue
+
+        for result in batch.solutions:
+            score = score_modular_solution(product, result)
+            raw_hits.append(
+                ModularSearchHit(
+                    suggestion=suggestion,
+                    result=result,
+                    score=score,
+                )
+            )
+
+    raw_hits.sort(
+        key=lambda item: (
+            -item.score.composite_score,
+            -item.suggestion.score,
+            item.result.board_width_u * item.result.board_height_u,
+            abs(item.result.board_width_u - item.result.board_height_u),
+        )
+    )
+
+    seen_signatures: set[tuple] = set()
+    deduped_hits: list[ModularSearchHit] = []
+
+    for item in raw_hits:
+        signature = _modular_result_signature(item.result)
+        if signature in seen_signatures:
+            continue
+        seen_signatures.add(signature)
+        deduped_hits.append(item)
+
+    pallet_mismatch_count = 0
+    if options.prioritize_pallet_ratio:
+        filtered_hits: list[ModularSearchHit] = []
+        for item in deduped_hits:
+            if usage_counts_match_pallet_ratio(product, item.result.usage_counts):
+                filtered_hits.append(item)
+            else:
+                pallet_mismatch_count += 1
+        deduped_hits = filtered_hits
+
+    duplicate_count = len(raw_hits) - len(deduped_hits)
+    diverse_hits, diversity_penalty_count = _select_diverse_modular_hits(
+        deduped_hits,
+        options.max_results,
+    )
+
+    gallery_out: str | None = None
+    if options.svg_out_dir is not None:
+        _write_modular_search_svgs(
+            diverse_hits,
+            svg_out_dir=options.svg_out_dir,
+            tiles_x=options.tiles_x,
+            tiles_y=options.tiles_y,
+            scale=options.scale,
+            outline_stroke=options.outline_stroke,
+        )
+        gallery_path = write_modular_gallery(
+            diverse_hits,
+            Path(options.svg_out_dir) / "index.html",
+            title=suggested.name,
+        )
+        gallery_out = str(gallery_path)
+
+    notes = list(suggested.notes)
+    notes.append(
+        "results are ranked across successfully solved suggested dimensions and multiple solution candidates (cpsat solver)")
+    if duplicate_count > 0:
+        notes.append(f"{duplicate_count} duplicate modular result(s) removed")
+    if options.prioritize_pallet_ratio and pallet_mismatch_count > 0:
+        notes.append(
+            f"pallet ratio matching enabled: {pallet_mismatch_count} pattern(s) rejected for not matching pallet ratio")
+    if diversity_penalty_count > 0:
+        notes.append(
+            "diversity-aware selection applied to avoid overly similar modular results")
+    if options.svg_out_dir is not None:
+        notes.append(
+            "svg previews were exported for returned modular search results")
+
+    return SearchModularPatternsResponse(
+        slug=suggested.slug,
+        name=suggested.name,
+        module_mm=suggested.module_mm,
         suggestions_considered=len(suggested.suggestions),
         solved_count=len(deduped_hits),
         results=diverse_hits,

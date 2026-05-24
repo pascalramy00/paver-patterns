@@ -22,9 +22,9 @@ def test_score_modular_solution_returns_breakdown() -> None:
     assert 0 <= score.composite_score <= 100
     assert 0 <= score.seam_score <= 100
     assert score.pallet_score is not None
-    assert score.metrics["best_repeat_multiplier"] >= 1
-    assert score.metrics["best_pallet_multiplier"] >= 1
-    assert score.metrics["total_leftover_units"] > 0
+    assert score.metrics["pallet_types_considered"] >= 1
+    assert score.metrics["used_pallet_types"] >= 1
+    assert 0 <= score.metrics["ratio_distance"] <= 1
 
 
 def test_score_coursed_supertile_returns_breakdown() -> None:
