@@ -112,41 +112,61 @@ def write_coursed_svg(
     canvas_h = super_h * tiles_y
 
     parts: list[str] = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{canvas_w}" height="{canvas_h}" viewBox="0 0 {canvas_w} {canvas_h}">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{canvas_w}" height="{canvas_h}" '
+        f'viewBox="0 0 {canvas_w} {canvas_h}">',
         f'<rect x="0" y="0" width="{canvas_w}" height="{canvas_h}" fill="white"/>',
     ]
+
+    row_w_mm = solution.row_length_mm
 
     for ty in range(tiles_y):
         for tx in range(tiles_x):
             off_x = tx * super_w
             off_y = ty * super_h
             fill = _tile_fill(tx, ty)
+            # Wrapping stone left-piece belongs visually to the previous tile's repeat
+            prev_fill = _tile_fill((tx - 1) % tiles_x, ty)
 
             for super_row in solution.rows:
                 row_y = off_y + round(super_row.y_mm * scale)
+                h = round(super_row.row.course_height_mm * scale)
 
                 for placement in super_row.row.placements:
-                    x = off_x + round(placement.x_mm * scale)
-                    y = row_y
-                    w = round(placement.length_mm * scale)
-                    h = round(placement.course_height_mm * scale)
+                    # Normalise to [0, row_w_mm) so wrapping stone starts at far right
+                    eff_x = (placement.x_mm + super_row.x_offset_mm) % row_w_mm
 
-                    parts.append(
-                        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" '
-                        f'fill="{fill}" stroke="#333" stroke-width="{stroke_width}"/>'
-                    )
+                    if eff_x + placement.length_mm <= row_w_mm:
+                        pieces: list[tuple[int, int, str]] = [(eff_x, placement.length_mm, fill)]
+                    else:
+                        # Right piece: end of this tile's stone (this tile's color)
+                        # Left piece: continues from previous tile, so uses prev tile's color
+                        right_w = row_w_mm - eff_x
+                        left_w = placement.length_mm - right_w
+                        pieces = [(eff_x, right_w, fill), (0, left_w, prev_fill)]
 
-                    if show_labels:
-                        cx = x + w / 2
-                        cy = y + h / 2
-                        font_size = max(10, min(16, h // 2 if h > 0 else 10))
+                    for px_mm, pw_mm, piece_fill in pieces:
+                        x = off_x + round(px_mm * scale)
+                        w = round(pw_mm * scale)
                         parts.append(
-                            f'<text x="{cx}" y="{cy}" text-anchor="middle" dominant-baseline="middle" '
-                            f'font-family="Arial, sans-serif" font-size="{font_size}" fill="#111">'
-                            f"{placement.stone_key}"
-                            f"</text>"
+                            f'<rect x="{x}" y="{row_y}" width="{w}" height="{h}" '
+                            f'fill="{piece_fill}" stroke="#333" stroke-width="{stroke_width}"/>'
                         )
+                        if show_labels and pw_mm * scale >= 14:
+                            cx = x + w / 2
+                            cy = row_y + h / 2
+                            font_size = max(10, min(16, h // 2 if h > 0 else 10))
+                            parts.append(
+                                f'<text x="{cx}" y="{cy}" text-anchor="middle" '
+                                f'dominant-baseline="middle" '
+                                f'font-family="Arial, sans-serif" font-size="{font_size}" '
+                                f'fill="#111">{placement.stone_key}</text>'
+                            )
 
+    # Tile outlines on top so repeat boundaries are always visible
+    for ty in range(tiles_y):
+        for tx in range(tiles_x):
+            off_x = tx * super_w
+            off_y = ty * super_h
             parts.append(
                 f'<rect x="{off_x}" y="{off_y}" width="{super_w}" height="{super_h}" '
                 f'fill="none" stroke="#000" stroke-width="{outline_stroke}"/>'
