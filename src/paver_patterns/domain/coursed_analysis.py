@@ -48,10 +48,10 @@ def analyze_coursed_product(product: ProductSet) -> CoursedProductAnalysis:
 
     stones: list[CoursedStone] = []
     for stone in product.stones:
-        if stone.width_mm == course_height_mm and stone.height_mm != course_height_mm:
-            length_mm = stone.height_mm
-        elif stone.height_mm == course_height_mm and stone.width_mm != course_height_mm:
+        if stone.height_mm == course_height_mm:
             length_mm = stone.width_mm
+        elif stone.width_mm == course_height_mm:
+            length_mm = stone.height_mm
         else:
             raise ValueError(
                 f"stone '{stone.key}' does not map cleanly to a coursed orientation"
