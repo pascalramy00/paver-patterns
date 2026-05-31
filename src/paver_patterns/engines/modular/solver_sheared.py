@@ -186,7 +186,7 @@ def solve_sheared(
 
         solver = cp_model.CpSolver()
         solver.parameters.max_time_in_seconds = max(0.1, time_limit_sec - elapsed)  # type: ignore
-        solver.parameters.num_search_workers = 4  # type: ignore
+        solver.parameters.num_search_workers = 1  # type: ignore
 
         status = solver.Solve(model)
         if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):  # type: ignore
