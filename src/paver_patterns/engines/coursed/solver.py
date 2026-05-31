@@ -50,6 +50,7 @@ class CoursedSupertileRow(BaseModel):
     row: CoursedRowSolution
     internal_joint_positions_mm: list[int]
     shared_joints_with_previous: list[int] = Field(default_factory=list)
+    x_offset_mm: int = 0  # cyclic shift applied when rendering (wrapping stone at x=0)
 
 
 class CoursedSupertileSolution(BaseModel):
@@ -63,6 +64,7 @@ class CoursedSupertileSolution(BaseModel):
     usage_counts: dict[str, int]
     total_shared_adjacent_joints: int
     cross_tile_shared_joints: int = 0
+    shift_mm: int = 0  # horizontal offset per vertical tile repeat (running bond)
     notes: list[str] = Field(default_factory=list)
 
 
@@ -401,6 +403,9 @@ def solve_coursed_supertile(
         for stone_key, count in row.usage_counts.items():
             total_usage_counts[stone_key] += count
 
+        # Shift row so the first stone straddles x=0 (toroidal wrapping)
+        x_offset_mm = -(row.placements[0].length_mm // 2)
+
         rows.append(
             CoursedSupertileRow(
                 row_index=idx,
@@ -408,6 +413,7 @@ def solve_coursed_supertile(
                 row=row,
                 internal_joint_positions_mm=_internal_joint_positions(row),
                 shared_joints_with_previous=shared_with_previous,
+                x_offset_mm=x_offset_mm,
             )
         )
 
@@ -416,6 +422,21 @@ def solve_coursed_supertile(
         if len(selected) > 1
         else 0
     )
+
+    # Choose running-bond shift: use row_length_mm // 2, but nudge to avoid
+    # landing exactly on any internal joint position in any row.
+    all_joints: set[int] = set()
+    for row in selected:
+        all_joints.update(_internal_joint_positions(row))
+    shift_mm = row_length_mm // 2
+    if shift_mm in all_joints:
+        for delta in range(1, row_length_mm // 4):
+            if shift_mm + delta not in all_joints:
+                shift_mm = shift_mm + delta
+                break
+            if shift_mm - delta not in all_joints and shift_mm - delta > 0:
+                shift_mm = shift_mm - delta
+                break
 
     notes = list(batch.notes)
     notes.append(
@@ -435,5 +456,6 @@ def solve_coursed_supertile(
         usage_counts={k: v for k, v in total_usage_counts.items() if v > 0},
         total_shared_adjacent_joints=total_shared_adjacent_joints,
         cross_tile_shared_joints=cross_tile_shared_joints,
+        shift_mm=shift_mm,
         notes=notes,
     )
