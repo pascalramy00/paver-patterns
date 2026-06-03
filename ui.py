@@ -90,15 +90,39 @@ with st.sidebar:
         time_limit = st.slider("Total time limit (s)", 5, 120, 30)
         max_w_mm = st.number_input("Max repeat width (mm)", value=2400, step=100)
         max_h_mm = st.number_input("Max repeat height (mm)", value=2400, step=100)
+        pallet_waste_col1, pallet_waste_col2 = st.columns(2)
+        with pallet_waste_col1:
+            enforce_pallet = st.checkbox("Enforce pallet ratio", value=False, key="sheared_enforce")
+        with pallet_waste_col2:
+            if enforce_pallet:
+                pallet_waste_tolerance = st.slider("Waste tolerance (%)", 0, 20, 5, key="sheared_waste")
+            else:
+                pallet_waste_tolerance = None
     elif engine == "Flat (rectangular)":
         max_results = st.slider("Max results", 1, 8, 4)
         max_suggestions = st.slider("Dimension suggestions", 4, 24, 12)
         prioritize_ratio = st.checkbox("Prioritize pallet ratio", value=False)
+        pallet_waste_col1, pallet_waste_col2 = st.columns(2)
+        with pallet_waste_col1:
+            enforce_pallet = st.checkbox("Enforce pallet ratio", value=False, key="modular_enforce")
+        with pallet_waste_col2:
+            if enforce_pallet:
+                pallet_waste_tolerance = st.slider("Waste tolerance (%)", 0, 20, 5, key="modular_waste")
+            else:
+                pallet_waste_tolerance = None
     else:  # Coursed
         max_results = st.slider("Max results", 1, 8, 4)
         max_suggestions = st.slider("Dimension suggestions", 4, 24, 12)
         min_row_count = st.slider("Min rows", 1, 8, 1)
         max_row_count = st.slider("Max rows", 1, 16, 8)
+        pallet_waste_col1, pallet_waste_col2 = st.columns(2)
+        with pallet_waste_col1:
+            enforce_pallet = st.checkbox("Enforce pallet ratio", value=False, key="coursed_enforce")
+        with pallet_waste_col2:
+            if enforce_pallet:
+                pallet_waste_tolerance = st.slider("Waste tolerance (%)", 0, 20, 5, key="coursed_waste")
+            else:
+                pallet_waste_tolerance = None
 
     st.divider()
     st.header("Rendering")
@@ -135,6 +159,7 @@ with st.spinner("Solving — this may take a few seconds…"):
                     time_limit_sec=float(time_limit),
                     per_lattice_sec=float(per_lattice),
                     require_shear=require_shear,
+                    pallet_waste_tolerance=pallet_waste_tolerance,
                     svg_out_dir=svg_dir,
                     tiles_x=tiles_x,
                     tiles_y=tiles_y,
@@ -190,6 +215,7 @@ with st.spinner("Solving — this may take a few seconds…"):
                     product_path=product_path,
                     max_results=max_results,
                     max_suggestions=max_suggestions,
+                    pallet_waste_tolerance=pallet_waste_tolerance,
                     svg_out_dir=svg_dir,
                     tiles_x=tiles_x,
                     tiles_y=tiles_y,
@@ -241,6 +267,7 @@ with st.spinner("Solving — this may take a few seconds…"):
                     max_suggestions=max_suggestions,
                     min_row_count=min_row_count,
                     max_row_count=max_row_count,
+                    pallet_waste_tolerance=pallet_waste_tolerance,
                     svg_out_dir=svg_dir,
                     tiles_x=tiles_x,
                     tiles_y=tiles_y,
