@@ -9,8 +9,10 @@ from paver_patterns.domain.modular_analysis import analyze_modular_product
 from paver_patterns.scoring.pallet_alignment import evaluate_pallet_alignment
 from paver_patterns.domain.models import ProductSet
 from paver_patterns.engines.coursed.solver import CoursedSupertileSolution
-from paver_patterns.engines.modular.solver import ModularSolveResult
-from paver_patterns.engines.modular.solver_wrapped import WrappedModularSolveResult
+from paver_patterns.engines.modular.solver_unified import (
+    ModularSolveResult,
+    WrappedModularSolveResult,
+)
 
 
 class PatternScore(BaseModel):

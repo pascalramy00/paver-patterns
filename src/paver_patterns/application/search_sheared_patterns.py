@@ -10,12 +10,50 @@ from paver_patterns.application.types import (
 )
 from paver_patterns.catalog.loader import load_product_set
 from paver_patterns.domain.modular_analysis import analyze_modular_product
-from paver_patterns.engines.modular.solver_sheared import (
-    Lattice,
-    ShearedSolveResult,
-    enumerate_lattices,
+from paver_patterns.engines.modular.solver_unified import (
     solve_sheared,
 )
+
+# For lattice enumeration, keep using the original enumerate_lattices
+# This is search-specific logic, not solver logic
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Lattice:
+    W: int
+    H: int
+    S: int
+
+    @property
+    def area(self) -> int:
+        return self.W * self.H
+
+
+def enumerate_lattices(
+    area: int,
+    *,
+    max_W: int,
+    max_H: int,
+    max_shear: int | None = None,
+    require_shear: bool = False,
+) -> list[Lattice]:
+    """Enumerate lattice configurations for a given area."""
+    lattices: list[Lattice] = []
+    for W in range(1, min(max_W, area) + 1):
+        if area % W != 0:
+            continue
+        H = area // W
+        if H > max_H:
+            continue
+        s_max = W - 1
+        if max_shear is not None:
+            s_max = min(s_max, max_shear)
+        s_start = 1 if require_shear else 0
+        for S in range(s_start, s_max + 1):
+            lattices.append(Lattice(W, H, S))
+
+    lattices.sort(key=lambda lat: (lat.W + lat.H, 0 if lat.S > 0 else 1, lat.S))
+    return lattices
 from paver_patterns.render.svg import write_sheared_svg
 from paver_patterns.scoring.pallet_alignment import validate_pallet_waste_tolerance
 

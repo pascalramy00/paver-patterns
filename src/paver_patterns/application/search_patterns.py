@@ -22,7 +22,7 @@ from paver_patterns.engines.coursed.solver import (
     solve_coursed_supertile,
 )
 from paver_patterns.scoring.pallet_alignment import validate_pallet_waste_tolerance
-from paver_patterns.engines.modular.solver import (
+from paver_patterns.engines.modular.solver_unified import (
     ModularSolveResult,
     solve_modular_rectangles,
 )

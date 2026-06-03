@@ -1,5 +1,6 @@
 - need to add seam checks
 - need to add rand seed
+- test with gcd 25 products
 
 - check inputs from older calc to determine what missing -- how we can improve
 

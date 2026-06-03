@@ -12,7 +12,7 @@ from paver_patterns.application.types import (
     WrappedModularSearchHit,
 )
 from paver_patterns.catalog.loader import load_product_set
-from paver_patterns.engines.modular.solver_wrapped import (
+from paver_patterns.engines.modular.solver_unified import (
     WrappedModularSolveResult,
     solve_modular_tori,
 )

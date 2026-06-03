@@ -7,7 +7,7 @@ from paver_patterns.application.types import (
     SolveModularWrappedOptions,
 )
 from paver_patterns.catalog.loader import load_product_set
-from paver_patterns.engines.modular.solver_wrapped import solve_modular_tori
+from paver_patterns.engines.modular.solver_unified import solve_modular_tori
 from paver_patterns.render.svg import write_modular_wrapped_svg
 from paver_patterns.scoring.pattern_score import score_wrapped_modular_solution
 

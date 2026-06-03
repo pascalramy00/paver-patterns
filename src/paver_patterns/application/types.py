@@ -7,12 +7,12 @@ from paver_patterns.engines.coursed.solver import (
     CoursedRowSolveBatch,
     CoursedSupertileSolution,
 )
-from paver_patterns.engines.modular.solver import (
+from paver_patterns.engines.modular.solver_unified import (
     ModularSolveBatch,
     ModularSolveResult,
+    WrappedModularSolveResult,
 )
 from paver_patterns.scoring.pattern_score import PatternScore
-from paver_patterns.engines.modular.solver_wrapped import WrappedModularSolveResult
 
 
 class InspectProductResult(BaseModel):

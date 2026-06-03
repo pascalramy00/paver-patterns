@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from paver_patterns.engines.modular.solver import ModularSolveResult
+from paver_patterns.engines.modular.solver_unified import (
+    ModularSolveResult,
+    WrappedModularSolveResult,
+    ShearedSolveResult,
+)
 from paver_patterns.engines.coursed.solver import CoursedSupertileSolution
-from paver_patterns.engines.modular.solver_wrapped import WrappedModularSolveResult
-from paver_patterns.engines.modular.solver_sheared import ShearedSolveResult
 
 _TILE_FILLS = [
     "#93c5fd",  # blue
