@@ -358,15 +358,6 @@ def search_modular_patterns(
         seen_signatures.add(signature)
         deduped_hits.append(item)
 
-    pallet_mismatch_count = 0
-    if options.prioritize_pallet_ratio:
-        filtered_hits: list[ModularSearchHit] = []
-        for item in deduped_hits:
-            if usage_counts_match_pallet_ratio(product, item.result.usage_counts):
-                filtered_hits.append(item)
-            else:
-                pallet_mismatch_count += 1
-        deduped_hits = filtered_hits
 
     duplicate_count = len(raw_hits) - len(deduped_hits)
     diverse_hits, diversity_penalty_count = _select_diverse_modular_hits(
@@ -396,9 +387,6 @@ def search_modular_patterns(
         "results are ranked across successfully solved suggested dimensions and multiple solution candidates")
     if duplicate_count > 0:
         notes.append(f"{duplicate_count} duplicate modular result(s) removed")
-    if options.prioritize_pallet_ratio and pallet_mismatch_count > 0:
-        notes.append(
-            f"pallet ratio matching enabled: {pallet_mismatch_count} pattern(s) rejected for not matching pallet ratio")
     if diversity_penalty_count > 0:
         notes.append(
             "diversity-aware selection applied to avoid overly similar modular results")

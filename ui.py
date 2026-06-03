@@ -101,7 +101,6 @@ with st.sidebar:
     elif engine == "Flat (rectangular)":
         max_results = st.slider("Max results", 1, 8, 4)
         max_suggestions = st.slider("Dimension suggestions", 4, 24, 12)
-        prioritize_ratio = st.checkbox("Prioritize pallet ratio", value=False)
         pallet_waste_col1, pallet_waste_col2 = st.columns(2)
         with pallet_waste_col1:
             enforce_pallet = st.checkbox("Enforce pallet ratio", value=False, key="modular_enforce")
@@ -221,7 +220,6 @@ with st.spinner("Solving — this may take a few seconds…"):
                     tiles_y=tiles_y,
                     scale=scale,
                     outline_stroke=outline_stroke,
-                    prioritize_pallet_ratio=prioritize_ratio,
                 )
             )
 

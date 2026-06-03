@@ -254,15 +254,6 @@ def search_wrapped_modular_patterns(
 
     duplicate_count = len(raw_hits) - len(deduped_hits)
 
-    pallet_mismatch_count = 0
-    if options.prioritize_pallet_ratio:
-        filtered_hits: list[WrappedModularSearchHit] = []
-        for item in deduped_hits:
-            if usage_counts_match_pallet_ratio(product, item.result.usage_counts):
-                filtered_hits.append(item)
-            else:
-                pallet_mismatch_count += 1
-        deduped_hits = filtered_hits
 
     diverse_hits, diversity_penalty_count = _select_diverse_wrapped_hits(
         deduped_hits,
@@ -293,9 +284,6 @@ def search_wrapped_modular_patterns(
     if duplicate_count > 0:
         notes.append(
             f"{duplicate_count} duplicate wrapped modular result(s) removed")
-    if options.prioritize_pallet_ratio and pallet_mismatch_count > 0:
-        notes.append(
-            f"pallet ratio matching enabled: {pallet_mismatch_count} pattern(s) rejected for not matching pallet ratio")
     if diversity_penalty_count > 0:
         notes.append(
             "diversity-aware selection applied to avoid overly similar wrapped modular results"
