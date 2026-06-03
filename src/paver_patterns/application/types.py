@@ -29,6 +29,7 @@ class SolveModularOptions(BaseModel):
     width_u: int = Field(gt=0)
     height_u: int = Field(gt=0)
     require_all_stones: bool = True
+    pallet_waste_tolerance: float | None = Field(default=None, ge=0, le=100)
     svg_out: str | None = None
     tiles_x: int = Field(default=3, ge=1)
     tiles_y: int = Field(default=3, ge=1)
@@ -41,6 +42,7 @@ class SolveCoursedRowOptions(BaseModel):
     product_path: str
     row_length_mm: int = Field(gt=0)
     require_all_stones: bool = True
+    pallet_waste_tolerance: float | None = Field(default=None, ge=0, le=100)
     max_solutions: int = Field(default=1, ge=1)
 
 
@@ -149,6 +151,7 @@ class SearchModularPatternsOptions(BaseModel):
     min_width_u: int | None = Field(default=None, ge=1)
     min_height_u: int | None = Field(default=None, ge=1)
     max_solutions_per_suggestion: int = Field(default=4, ge=1)
+    pallet_waste_tolerance: float | None = Field(default=None, ge=0, le=100)
     svg_out_dir: str | None = None
     tiles_x: int = Field(default=3, ge=1)
     tiles_y: int = Field(default=3, ge=1)
@@ -214,6 +217,7 @@ class SolveModularWrappedOptions(BaseModel):
     width_u: int = Field(gt=0)
     height_u: int = Field(gt=0)
     require_all_stones: bool = True
+    pallet_waste_tolerance: float | None = Field(default=None, ge=0, le=100)
     svg_out: str | None = None
     tiles_x: int = Field(default=3, ge=1)
     tiles_y: int = Field(default=3, ge=1)
@@ -236,6 +240,7 @@ class SearchWrappedModularPatternsOptions(BaseModel):
     min_width_u: int | None = Field(default=None, ge=1)
     min_height_u: int | None = Field(default=None, ge=1)
     max_solutions_per_suggestion: int = Field(default=4, ge=1)
+    pallet_waste_tolerance: float | None = Field(default=None, ge=0, le=100)
     svg_out_dir: str | None = None
     tiles_x: int = Field(default=3, ge=1)
     tiles_y: int = Field(default=3, ge=1)
@@ -271,6 +276,7 @@ class SearchShearedPatternsOptions(BaseModel):
     time_limit_sec: float = Field(default=30.0, gt=0)
     per_lattice_sec: float = Field(default=2.0, gt=0)
     require_shear: bool = True
+    pallet_waste_tolerance: float | None = Field(default=None, ge=0, le=100)
     svg_out_dir: str | None = None
     tiles_x: int = Field(default=4, ge=1)
     tiles_y: int = Field(default=4, ge=1)
