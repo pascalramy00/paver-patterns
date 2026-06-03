@@ -199,7 +199,7 @@ def search_wrapped_modular_patterns(
     )
 
     raw_hits: list[WrappedModularSearchHit] = []
-    pallet_ratio = _get_pallet_ratio(product) if options.pallet_waste_tolerance else None
+    pallet_ratio = _get_pallet_ratio(product) if options.pallet_waste_tolerance is not None else None
 
     for suggestion in suggested.suggestions:
         try:

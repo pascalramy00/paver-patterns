@@ -100,7 +100,7 @@ def search_sheared_patterns(
     notes: list[str] = []
     t0 = time.time()
     lattices_tried = 0
-    pallet_ratio = _get_pallet_ratio(product) if options.pallet_waste_tolerance else None
+    pallet_ratio = _get_pallet_ratio(product) if options.pallet_waste_tolerance is not None else None
 
     for k in range(1, options.k_max + 1):
         if time.time() - t0 >= options.time_limit_sec:

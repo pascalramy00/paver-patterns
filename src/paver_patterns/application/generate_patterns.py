@@ -113,7 +113,7 @@ def generate_modular_patterns(
         max_solutions=options.max_solutions,
     )
 
-    pallet_ratio = _get_pallet_ratio(product) if options.pallet_waste_tolerance else None
+    pallet_ratio = _get_pallet_ratio(product) if options.pallet_waste_tolerance is not None else None
 
     ranked_solutions = []
     for solution in batch.solutions:
