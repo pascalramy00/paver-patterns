@@ -305,6 +305,7 @@ def search_modular_patterns(
     )
 
     raw_hits: list[ModularSearchHit] = []
+    pallet_ratio = _get_pallet_ratio(product) if options.pallet_waste_tolerance else None
 
     for suggestion in suggested.suggestions:
         try:
@@ -319,6 +320,16 @@ def search_modular_patterns(
             continue
 
         for result in batch.solutions:
+            # Check pallet waste tolerance if specified
+            if options.pallet_waste_tolerance is not None and pallet_ratio:
+                is_valid, _ = validate_pallet_waste_tolerance(
+                    result.usage_counts,
+                    pallet_ratio,
+                    options.pallet_waste_tolerance,
+                )
+                if not is_valid:
+                    continue
+
             score = score_modular_solution(product, result)
             raw_hits.append(
                 ModularSearchHit(

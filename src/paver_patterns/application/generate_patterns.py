@@ -72,6 +72,19 @@ def generate_modular_patterns(
             height_u=options.height_u,
             require_all_stones=options.require_all_stones,
         )
+
+        # Check pallet waste tolerance if specified
+        if options.pallet_waste_tolerance is not None:
+            pallet_ratio = _get_pallet_ratio(product)
+            if pallet_ratio:
+                is_valid, msg = validate_pallet_waste_tolerance(
+                    result.usage_counts,
+                    pallet_ratio,
+                    options.pallet_waste_tolerance,
+                )
+                if not is_valid:
+                    raise ValueError(msg)
+
         score = score_modular_solution(product, result)
 
         svg_out_path: str | None = None
@@ -100,13 +113,26 @@ def generate_modular_patterns(
         max_solutions=options.max_solutions,
     )
 
-    ranked_solutions = [
-        ModularSolutionWithScore(
-            solution=solution,
-            score=score_modular_solution(product, solution),
+    pallet_ratio = _get_pallet_ratio(product) if options.pallet_waste_tolerance else None
+
+    ranked_solutions = []
+    for solution in batch.solutions:
+        # Check pallet waste tolerance if specified
+        if options.pallet_waste_tolerance is not None and pallet_ratio:
+            is_valid, _ = validate_pallet_waste_tolerance(
+                solution.usage_counts,
+                pallet_ratio,
+                options.pallet_waste_tolerance,
+            )
+            if not is_valid:
+                continue
+
+        ranked_solutions.append(
+            ModularSolutionWithScore(
+                solution=solution,
+                score=score_modular_solution(product, solution),
+            )
         )
-        for solution in batch.solutions
-    ]
     ranked_solutions.sort(
         key=lambda item: item.score.composite_score,
         reverse=True,

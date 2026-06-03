@@ -19,7 +19,36 @@ from paver_patterns.engines.modular.solver_wrapped import (
 from paver_patterns.render.svg import write_modular_wrapped_svg
 from paver_patterns.render.html_gallery import write_wrapped_modular_gallery
 from paver_patterns.scoring.pattern_score import score_wrapped_modular_solution
-from paver_patterns.scoring.pallet_alignment import usage_counts_match_pallet_ratio
+from paver_patterns.scoring.pallet_alignment import usage_counts_match_pallet_ratio, validate_pallet_waste_tolerance
+
+
+def _get_pallet_ratio(product) -> dict[str, int] | None:
+    """Extract and normalize pallet ratio from product inventory."""
+    if product.inventory is None:
+        return None
+
+    if product.inventory.mixed_pallet is not None:
+        ratio = {
+            item.stone_key: item.units
+            for item in product.inventory.mixed_pallet.items
+        }
+    elif product.inventory.per_stone_pallet is not None:
+        ratio = {
+            item.stone_key: item.units_per_pallet
+            for item in product.inventory.per_stone_pallet.items
+        }
+    else:
+        return None
+
+    # Normalize the ratio
+    from math import gcd
+    from functools import reduce
+
+    values = [v for v in ratio.values() if v > 0]
+    if not values:
+        return None
+    divisor = reduce(gcd, values)
+    return {k: v // divisor if v > 0 else 0 for k, v in ratio.items()}
 
 
 def _shifted_wrapped_signature(
@@ -170,6 +199,7 @@ def search_wrapped_modular_patterns(
     )
 
     raw_hits: list[WrappedModularSearchHit] = []
+    pallet_ratio = _get_pallet_ratio(product) if options.pallet_waste_tolerance else None
 
     for suggestion in suggested.suggestions:
         try:
@@ -184,6 +214,16 @@ def search_wrapped_modular_patterns(
             continue
 
         for result in batch.solutions:
+            # Check pallet waste tolerance if specified
+            if options.pallet_waste_tolerance is not None and pallet_ratio:
+                is_valid, _ = validate_pallet_waste_tolerance(
+                    result.usage_counts,
+                    pallet_ratio,
+                    options.pallet_waste_tolerance,
+                )
+                if not is_valid:
+                    continue
+
             score = score_wrapped_modular_solution(product, result)
             raw_hits.append(
                 WrappedModularSearchHit(
