@@ -123,23 +123,18 @@ def _modular_composite_score(
     structure_score: float,
     pallet_score: float | None,
 ) -> float:
-    if pallet_score is None:
-        return _clamp_score(
-            0.14 * size_score
-            + 0.08 * diversity_score
-            + 0.32 * seam_score
-            + 0.18 * balance_score
-            + 0.28 * structure_score
-        )
-
-    return _clamp_score(
-        0.12 * size_score
+    quality = _clamp_score(
+        0.14 * size_score
         + 0.08 * diversity_score
-        + 0.26 * seam_score
-        + 0.14 * balance_score
-        + 0.20 * structure_score
-        + 0.20 * pallet_score
+        + 0.32 * seam_score
+        + 0.18 * balance_score
+        + 0.28 * structure_score
     )
+    if pallet_score is None:
+        return quality
+    # Pallet alignment is a commercial constraint: wrong ratios = unusable
+    # Use it as a multiplier so it can't be hidden by good aesthetics
+    return _clamp_score(quality * pallet_score / 100.0)
 
 
 def _coursed_composite_score(
@@ -151,23 +146,18 @@ def _coursed_composite_score(
     structure_score: float,
     pallet_score: float | None,
 ) -> float:
-    if pallet_score is None:
-        return _clamp_score(
-            0.18 * size_score
-            + 0.12 * diversity_score
-            + 0.28 * seam_score
-            + 0.16 * balance_score
-            + 0.26 * structure_score
-        )
-
-    return _clamp_score(
-        0.14 * size_score
-        + 0.10 * diversity_score
-        + 0.24 * seam_score
-        + 0.14 * balance_score
-        + 0.18 * structure_score
-        + 0.20 * pallet_score
+    quality = _clamp_score(
+        0.18 * size_score
+        + 0.12 * diversity_score
+        + 0.28 * seam_score
+        + 0.16 * balance_score
+        + 0.26 * structure_score
     )
+    if pallet_score is None:
+        return quality
+    # Pallet alignment is a commercial constraint: wrong ratios = unusable
+    # Use it as a multiplier so it can't be hidden by good aesthetics
+    return _clamp_score(quality * pallet_score / 100.0)
 
 
 def _size_score(actual_area_mm2: int, preferred_area_mm2: int) -> float:

@@ -18,6 +18,7 @@ from paver_patterns.engines.coursed.solver import (
     solve_coursed_row,
     solve_coursed_rows,
     solve_coursed_supertile,
+    calculate_target_pallet_counts,
 )
 from paver_patterns.engines.modular.solver import (
     solve_modular_rectangle,
@@ -137,12 +138,22 @@ def generate_coursed_supertile(
 ) -> CoursedSupertileResponse:
     product = load_product_set(options.product_path)
 
+    target_counts = None
+    if options.pallet_alignment_mode.value != "ignore":
+        target_counts = calculate_target_pallet_counts(
+            product,
+            options.row_count,
+        )
+
     result = solve_coursed_supertile(
         product=product,
         row_length_mm=options.row_length_mm,
         row_count=options.row_count,
         require_all_stones=options.require_all_stones,
         max_row_solutions=options.max_row_solutions,
+        pallet_alignment_mode=options.pallet_alignment_mode,
+        target_usage_counts=target_counts,
+        pallet_alignment_tolerance=options.pallet_alignment_tolerance,
     )
     score = score_coursed_supertile(product, result)
 

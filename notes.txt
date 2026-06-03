@@ -1,0 +1,17 @@
+- need to add seam checks
+- need to add rand seed
+
+- check inputs from older calc to determine what missing -- how we can improve
+
+- create contact spreadsheet for cold calls
+
+
+- try coursed approach
+
+- other pattern types: herringbone, diagonal layouts.
+- add support for non-rectangular stones
+
+- add support for mosaic with ratios!
+
+
+
