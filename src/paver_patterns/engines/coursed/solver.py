@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum
 
 from pydantic import BaseModel, Field
 
@@ -10,13 +9,6 @@ from paver_patterns.domain.coursed_analysis import (
     analyze_coursed_product,
 )
 from paver_patterns.domain.models import ProductSet
-
-
-class PalletAlignmentMode(str, Enum):
-    """Control how strictly pallet ratio alignment is enforced during solving."""
-    IGNORE = "ignore"  # Don't enforce pallet ratios at all
-    RELAXED = "relaxed"  # Allow some tolerance (default ±5%)
-    STRICT = "strict"  # Must match exactly or with minimal tolerance (&lt;1%)
 
 
 @dataclass(frozen=True)
@@ -175,87 +167,6 @@ def _candidate_orders(candidates: list[_RowCandidate]) -> list[list[_RowCandidat
     return orders
 
 
-def calculate_target_pallet_counts(
-    product: ProductSet,
-    row_count: int,
-) -> dict[str, int] | None:
-    """Calculate target stone counts to maintain pallet ratio across a supertile.
-
-    Scales the product's pallet ratio by row_count to get target counts that would
-    maintain the original pallet composition. Returns None if no pallet data.
-
-    Use with pallet_alignment_mode=RELAXED or STRICT to enforce these targets during solving.
-    """
-    if product.inventory is None:
-        return None
-
-    pallet_ratio: dict[str, int] | None = None
-    if product.inventory.mixed_pallet is not None:
-        pallet_ratio = {
-            item.stone_key: item.units
-            for item in product.inventory.mixed_pallet.items
-        }
-    elif product.inventory.per_stone_pallet is not None:
-        pallet_ratio = {
-            item.stone_key: item.units_per_pallet
-            for item in product.inventory.per_stone_pallet.items
-        }
-
-    if pallet_ratio is None:
-        return None
-
-    from functools import reduce
-    from math import gcd
-
-    values = [v for v in pallet_ratio.values() if v > 0]
-    if not values:
-        return None
-
-    divisor = reduce(gcd, values)
-    normalized = {k: v // divisor if v > 0 else 0 for k, v in pallet_ratio.items()}
-
-    return {k: v * row_count for k, v in normalized.items()}
-
-
-def _ratio_distance(actual: dict[str, int], target: dict[str, int]) -> float:
-    """Calculate normalized distance between actual and target counts.
-
-    Returns 0.0 if they match exactly, 1.0 if completely different.
-    """
-    import math
-    actual_keys = {k for k, v in actual.items() if v > 0}
-    target_keys = {k for k, v in target.items() if v > 0}
-
-    if actual_keys != target_keys:
-        return 1.0
-
-    sum_sq_diff = sum((actual[k] - target[k]) ** 2 for k in actual_keys)
-    total = sum(actual[k] + target[k] for k in actual_keys)
-
-    if total == 0:
-        return 0.0
-    distance = math.sqrt(sum_sq_diff) / total
-    return min(1.0, distance)
-
-
-def _is_pallet_aligned(
-    actual: dict[str, int],
-    target: dict[str, int],
-    mode: PalletAlignmentMode,
-    tolerance: float = 0.05,
-) -> bool:
-    """Check if actual counts align with target counts according to mode."""
-    if mode == PalletAlignmentMode.IGNORE:
-        return True
-
-    distance = _ratio_distance(actual, target)
-
-    if mode == PalletAlignmentMode.STRICT:
-        return distance < 0.01  # Less than 1% distance
-    elif mode == PalletAlignmentMode.RELAXED:
-        return distance <= tolerance
-
-    return False
 
 
 def _internal_joint_positions(row: CoursedRowSolution) -> list[int]:
@@ -408,9 +319,6 @@ def solve_coursed_supertile(
     row_count: int,
     require_all_stones: bool = True,
     max_row_solutions: int = 24,
-    pallet_alignment_mode: PalletAlignmentMode = PalletAlignmentMode.IGNORE,
-    target_usage_counts: dict[str, int] | None = None,
-    pallet_alignment_tolerance: float = 0.05,
 ) -> CoursedSupertileSolution:
     if row_count < 1:
         raise ValueError("row_count must be >= 1")
@@ -464,52 +372,22 @@ def solve_coursed_supertile(
 
         picked = None
 
-        # Calculate current total usage for pallet alignment checks
-        current_totals: dict[str, int] = {stone.key: 0 for stone in analysis.stones}
-        for row in selected:
-            for stone_key, count in row.usage_counts.items():
-                current_totals[stone_key] += count
-
         for row in ranked:
             if (
                 _row_signature(row) not in used_row_signatures
                 and _joint_signature(row) not in used_joint_signatures
             ):
-                # Check pallet alignment if a target is specified
-                if target_usage_counts is not None and pallet_alignment_mode != PalletAlignmentMode.IGNORE:
-                    test_totals = dict(current_totals)
-                    for stone_key, count in row.usage_counts.items():
-                        test_totals[stone_key] += count
-                    if _is_pallet_aligned(test_totals, target_usage_counts, pallet_alignment_mode, pallet_alignment_tolerance):
-                        picked = row
-                        break
-                else:
-                    picked = row
-                    break
+                picked = row
+                break
 
         if picked is None:
             for row in ranked:
                 if _row_signature(row) not in used_row_signatures:
-                    # Same pallet alignment check
-                    if target_usage_counts is not None and pallet_alignment_mode != PalletAlignmentMode.IGNORE:
-                        test_totals = dict(current_totals)
-                        for stone_key, count in row.usage_counts.items():
-                            test_totals[stone_key] += count
-                        if _is_pallet_aligned(test_totals, target_usage_counts, pallet_alignment_mode, pallet_alignment_tolerance):
-                            picked = row
-                            break
-                    else:
-                        picked = row
-                        break
+                    picked = row
+                    break
 
         if picked is None:
-            # Last resort: check if we can accept the top-ranked row despite alignment
-            # (this allows fallback to best-effort if strict alignment is impossible)
-            if target_usage_counts is not None and pallet_alignment_mode == PalletAlignmentMode.STRICT:
-                # For strict mode, we already failed - can't relax further
-                picked = ranked[0] if ranked else None
-            else:
-                picked = ranked[0] if ranked else None
+            picked = ranked[0] if ranked else None
 
         if picked is None:
             raise ValueError(f"could not find valid row selection at position {len(selected)}")
@@ -568,8 +446,6 @@ def solve_coursed_supertile(
     notes = list(batch.notes)
     notes.append(
         "rows selected greedily to reduce shared joints with the previous row")
-    if pallet_alignment_mode != PalletAlignmentMode.IGNORE and target_usage_counts is not None:
-        notes.append(f"pallet alignment: {pallet_alignment_mode.value}")
     if cross_tile_shared_joints > 0:
         notes.append(
             f"{cross_tile_shared_joints} joint(s) align at the tile repeat boundary (last row ↔ first row)")

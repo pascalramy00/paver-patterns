@@ -14,12 +14,41 @@ from paver_patterns.application.types import (
     SolveModularOptions,
 )
 from paver_patterns.catalog.loader import load_product_set
+
+
+def _get_pallet_ratio(product) -> dict[str, int] | None:
+    """Extract and normalize pallet ratio from product inventory."""
+    if product.inventory is None:
+        return None
+
+    if product.inventory.mixed_pallet is not None:
+        ratio = {
+            item.stone_key: item.units
+            for item in product.inventory.mixed_pallet.items
+        }
+    elif product.inventory.per_stone_pallet is not None:
+        ratio = {
+            item.stone_key: item.units_per_pallet
+            for item in product.inventory.per_stone_pallet.items
+        }
+    else:
+        return None
+
+    # Normalize the ratio
+    from math import gcd
+    from functools import reduce
+
+    values = [v for v in ratio.values() if v > 0]
+    if not values:
+        return None
+    divisor = reduce(gcd, values)
+    return {k: v // divisor if v > 0 else 0 for k, v in ratio.items()}
 from paver_patterns.engines.coursed.solver import (
     solve_coursed_row,
     solve_coursed_rows,
     solve_coursed_supertile,
-    calculate_target_pallet_counts,
 )
+from paver_patterns.scoring.pallet_alignment import validate_pallet_waste_tolerance
 from paver_patterns.engines.modular.solver import (
     solve_modular_rectangle,
     solve_modular_rectangles,
@@ -138,23 +167,26 @@ def generate_coursed_supertile(
 ) -> CoursedSupertileResponse:
     product = load_product_set(options.product_path)
 
-    target_counts = None
-    if options.pallet_alignment_mode.value != "ignore":
-        target_counts = calculate_target_pallet_counts(
-            product,
-            options.row_count,
-        )
-
     result = solve_coursed_supertile(
         product=product,
         row_length_mm=options.row_length_mm,
         row_count=options.row_count,
         require_all_stones=options.require_all_stones,
         max_row_solutions=options.max_row_solutions,
-        pallet_alignment_mode=options.pallet_alignment_mode,
-        target_usage_counts=target_counts,
-        pallet_alignment_tolerance=options.pallet_alignment_tolerance,
     )
+
+    # Check pallet waste tolerance if specified
+    if options.pallet_waste_tolerance is not None:
+        pallet_ratio = _get_pallet_ratio(product)
+        if pallet_ratio:
+            is_valid, msg = validate_pallet_waste_tolerance(
+                result.usage_counts,
+                pallet_ratio,
+                options.pallet_waste_tolerance,
+            )
+            if not is_valid:
+                raise ValueError(msg)
+
     score = score_coursed_supertile(product, result)
 
     svg_out: str | None = None

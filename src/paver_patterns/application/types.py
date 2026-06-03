@@ -6,7 +6,6 @@ from paver_patterns.engines.coursed.solver import (
     CoursedRowSolution,
     CoursedRowSolveBatch,
     CoursedSupertileSolution,
-    PalletAlignmentMode,
 )
 from paver_patterns.engines.modular.solver import (
     ModularSolveBatch,
@@ -51,8 +50,7 @@ class SolveCoursedOptions(BaseModel):
     row_count: int = Field(gt=0)
     require_all_stones: bool = True
     max_row_solutions: int = Field(default=24, ge=1)
-    pallet_alignment_mode: PalletAlignmentMode = Field(default=PalletAlignmentMode.IGNORE)
-    pallet_alignment_tolerance: float = Field(default=0.05, gt=0, lt=1)
+    pallet_waste_tolerance: float | None = Field(default=None, ge=0, le=100)
     svg_out: str | None = None
     tiles_x: int = Field(default=3, ge=1)
     tiles_y: int = Field(default=3, ge=1)
@@ -167,8 +165,7 @@ class SearchCoursedPatternsOptions(BaseModel):
     min_row_count: int = Field(default=1, ge=1)
     max_row_count: int | None = Field(default=None, ge=1)
     max_row_solutions: int = Field(default=24, ge=1)
-    pallet_alignment_mode: PalletAlignmentMode = Field(default=PalletAlignmentMode.IGNORE)
-    pallet_alignment_tolerance: float = Field(default=0.05, gt=0, lt=1)
+    pallet_waste_tolerance: float | None = Field(default=None, ge=0, le=100)
     svg_out_dir: str | None = None
     tiles_x: int = Field(default=3, ge=1)
     tiles_y: int = Field(default=3, ge=1)

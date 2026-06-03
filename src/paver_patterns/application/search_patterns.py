@@ -20,8 +20,8 @@ from paver_patterns.catalog.loader import load_product_set
 from paver_patterns.engines.coursed.solver import (
     CoursedSupertileSolution,
     solve_coursed_supertile,
-    calculate_target_pallet_counts,
 )
+from paver_patterns.scoring.pallet_alignment import validate_pallet_waste_tolerance
 from paver_patterns.engines.modular.solver import (
     ModularSolveResult,
     solve_modular_rectangles,
@@ -33,6 +33,35 @@ from paver_patterns.scoring.pattern_score import (
 from paver_patterns.scoring.pallet_alignment import usage_counts_match_pallet_ratio
 from paver_patterns.render.svg import write_coursed_svg, write_modular_svg
 from paver_patterns.render.html_gallery import write_modular_gallery, write_coursed_gallery
+
+def _get_pallet_ratio(product: ProductSet) -> dict[str, int] | None:
+    """Extract and normalize pallet ratio from product inventory."""
+    if product.inventory is None:
+        return None
+
+    if product.inventory.mixed_pallet is not None:
+        ratio = {
+            item.stone_key: item.units
+            for item in product.inventory.mixed_pallet.items
+        }
+    elif product.inventory.per_stone_pallet is not None:
+        ratio = {
+            item.stone_key: item.units_per_pallet
+            for item in product.inventory.per_stone_pallet.items
+        }
+    else:
+        return None
+
+    # Normalize the ratio
+    from math import gcd
+    from functools import reduce
+
+    values = [v for v in ratio.values() if v > 0]
+    if not values:
+        return None
+    divisor = reduce(gcd, values)
+    return {k: v // divisor if v > 0 else 0 for k, v in ratio.items()}
+
 
 # TODO Improvements
 # allow multiple solutions per suggested dimension
@@ -397,23 +426,26 @@ def search_coursed_patterns(
 
     for suggestion in suggested.suggestions:
         try:
-            target_counts = None
-            if options.pallet_alignment_mode.value != "ignore":
-                target_counts = calculate_target_pallet_counts(
-                    product,
-                    suggestion.row_count,
-                )
-
             result = solve_coursed_supertile(
                 product=product,
                 row_length_mm=suggestion.row_length_mm,
                 row_count=suggestion.row_count,
                 require_all_stones=options.require_all_stones,
                 max_row_solutions=options.max_row_solutions,
-                pallet_alignment_mode=options.pallet_alignment_mode,
-                target_usage_counts=target_counts,
-                pallet_alignment_tolerance=options.pallet_alignment_tolerance,
             )
+
+            # Check pallet waste tolerance if specified
+            if options.pallet_waste_tolerance is not None:
+                pallet_ratio = _get_pallet_ratio(product)
+                if pallet_ratio:
+                    is_valid, msg = validate_pallet_waste_tolerance(
+                        result.usage_counts,
+                        pallet_ratio,
+                        options.pallet_waste_tolerance,
+                    )
+                    if not is_valid:
+                        continue  # Skip this result
+
         except ValueError:
             continue
 

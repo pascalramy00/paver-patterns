@@ -39,6 +39,84 @@ def _ratio_distance(pattern_ratio: dict[str, int], pallet_ratio: dict[str, int])
     return min(1.0, distance)
 
 
+def calculate_pallet_waste_percent(
+    usage_counts: dict[str, int],
+    pallet_ratio: dict[str, int],
+) -> float:
+    """Calculate waste % if you buy whole pallets to cover this pattern.
+
+    This is the commercial reality: if you need a certain amount of each stone,
+    how many whole pallets must you buy, and how much gets left over?
+
+    Example:
+    - Pallet is 100A + 50B + 25C (ratio 4:2:1)
+    - Pattern uses 81A + 40B + 20C
+    - To get 81A, need ceil(81/4) = 21 pallet units → 84A + 42B + 21C
+    - Leftover: 3A + 2B + 1C = 6 stones
+    - Waste % = 6 / 147 ≈ 4.1%
+
+    Returns a percentage (0-100).
+    """
+    if not usage_counts or not pallet_ratio:
+        return 0.0
+
+    # For each stone type, calculate how many pallet units needed
+    pallet_units_needed: dict[str, int] = {}
+    for stone_key, needed_count in usage_counts.items():
+        pallet_per_unit = pallet_ratio.get(stone_key, 0)
+        if pallet_per_unit <= 0:
+            continue
+        units = math.ceil(needed_count / pallet_per_unit)
+        pallet_units_needed[stone_key] = units
+
+    if not pallet_units_needed:
+        return 0.0
+
+    # The limiting factor: buy enough pallet units to cover the most demanding stone
+    max_units = max(pallet_units_needed.values())
+
+    # Calculate total stones if we buy max_units of each pallet
+    total_purchased = sum(
+        max_units * pallet_ratio.get(k, 0)
+        for k in usage_counts.keys()
+    )
+    total_used = sum(usage_counts.values())
+
+    if total_purchased <= 0:
+        return 0.0
+
+    waste_fraction = (total_purchased - total_used) / total_purchased
+    return round(waste_fraction * 100, 2)
+
+
+# Alternative metric (commented out): ratio consistency
+# This measures how far the pattern's ratio is from the pallet's ratio.
+# Useful if you care about composition consistency, but not commercial waste.
+#
+# def calculate_pallet_ratio_distance_percent(
+#     usage_counts: dict[str, int],
+#     pallet_ratio: dict[str, int],
+# ) -> float:
+#     """Calculate how far pattern ratio deviates from pallet ratio.
+#
+#     This is the normalized Euclidean distance between the actual pattern
+#     ratio and the target pallet ratio.
+#
+#     Example:
+#     - Pallet ratio: 4A : 2B : 1C (normalized)
+#     - Pattern uses 81A + 40B + 20C → ratio 4.05:2:1 (normalized ~81:40:20)
+#     - Distance measures how far this is from 4:2:1
+#     - Returns as a percentage (0-100)
+#
+#     Returns a percentage (0-100).
+#     """
+#     pattern_ratio = _normalize_ratio(usage_counts)
+#     pallet_ratio_norm = _normalize_ratio(pallet_ratio)
+#
+#     distance = _ratio_distance(pattern_ratio, pallet_ratio_norm)
+#     return round(distance * 100, 2)
+
+
 def usage_counts_match_pallet_ratio(
     product: ProductSet,
     usage_counts: dict[str, int],
@@ -157,6 +235,47 @@ def _evaluate_per_stone_pallet_alignment(
         )
 
     return pallet_score, metrics, notes
+
+
+def validate_pallet_waste_tolerance(
+    usage_counts: dict[str, int],
+    pallet_ratio: dict[str, int],
+    waste_tolerance: float | None,
+) -> tuple[bool, str]:
+    """Validate if usage_counts meets the pallet waste tolerance.
+
+    Args:
+        usage_counts: Dict of stone_key -> count in the pattern
+        pallet_ratio: Dict of stone_key -> count per pallet unit (normalized)
+        waste_tolerance: Max acceptable waste % (0-100), or None to skip check
+
+    Returns:
+        (is_valid, message): Whether solution meets tolerance and why
+    """
+    if waste_tolerance is None:
+        return True, "pallet waste check skipped (tolerance: ignore)"
+
+    if not pallet_ratio:
+        return True, "no pallet ratio data available"
+
+    pattern_keys = {k for k, v in usage_counts.items() if v > 0}
+    pallet_keys = {k for k, v in pallet_ratio.items() if v > 0}
+
+    if pattern_keys != pallet_keys:
+        return (
+            False,
+            f"pattern uses {pattern_keys} but pallet has {pallet_keys}",
+        )
+
+    waste_pct = calculate_pallet_waste_percent(usage_counts, pallet_ratio)
+
+    if waste_pct <= waste_tolerance:
+        return True, f"{waste_pct:.1f}% waste (within {waste_tolerance:.1f}% tolerance)"
+    else:
+        return (
+            False,
+            f"no solution found: {waste_pct:.1f}% waste exceeds {waste_tolerance:.1f}% tolerance",
+        )
 
 
 def evaluate_pallet_alignment(
