@@ -150,11 +150,11 @@ def _solve_with_analysis(
     if not placements:
         return None
 
-    model = cp_model.CpModel()
-    x = [model.NewBoolVar(f"x_{i}") for i in range(len(placements))]
+    model = cp_model.CpModel()  # type: ignore
+    x = [model.NewBoolVar(f"x_{i}") for i in range(len(placements))]  # type: ignore
 
     for c in range(board_area):
-        model.Add(sum(x[i] for i in by_cell[c]) == 1)
+        model.Add(sum(x[i] for i in by_cell[c]) == 1)  # type: ignore
 
     if require_all_stones:
         idx_by_stone = {}
@@ -162,13 +162,13 @@ def _solve_with_analysis(
             idx_by_stone.setdefault(stone_key, []).append(i)
         for stone in analysis.stones:
             if stone.key in idx_by_stone:
-                model.Add(sum(x[i] for i in idx_by_stone[stone.key]) >= 1)
+                model.Add(sum(x[i] for i in idx_by_stone[stone.key]) >= 1)  # type: ignore
 
-    solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = time_limit_sec
-    solver.parameters.num_search_workers = 1
+    solver = cp_model.CpSolver()  # type: ignore
+    solver.parameters.max_time_in_seconds = time_limit_sec  # type: ignore
+    solver.parameters.num_search_workers = 1  # type: ignore
 
-    status = solver.Solve(model)
+    status = solver.Solve(model)  # type: ignore
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return None
 
